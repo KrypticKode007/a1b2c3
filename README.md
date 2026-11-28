@@ -47,3 +47,16 @@ $$\mathbf{S}_{t+1} = \mathcal{I}_{\text{AST}} \left( \mathcal{G}_{\text{E-Stop}}
 * **Ollama JIT Capability Forge (`AI-Research-Lab`):** `core/capability_forge.py` synthesizes new Python tools via local Ollama when utility falls below $\theta_{\text{gap}}$, verified via strict AST sandboxing.
 * **Live Android IMU & StrongBox Interlock (`Hidden-Robotics`):** `core/termux_sensor_bridge.py` streams real accelerometer tilt (`termux-sensor`) into $\mathcal{G}_{\text{E-Stop}}$ to zero actuators if tilt exceeds $35^\circ$.
 * **Autonomous Immune Rollback (`Silent-failure-hunter-`):** $\mathcal{I}_{\text{AST}}$ blocks syntax faults and swallowed exceptions (`except: pass`), rolling back to safe state $\mathbf{S}_t$.
+
+---
+
+## One-Command Android Termux Setup (`install_termux.sh`)
+
+```bash
+git clone https://github.com && cd a1b2c3 && bash install_termux.sh
+```
+
+* Installs `python`, `termux-api`, `ollama` (`qwen2.5:1.5b`), and `pyserial`.
+* Launches the local WebView HUD & telemetry server on `http://127.0.0.1:8765`.
+* Configures `Termux:Boot` auto-start (`scripts/termux_boot_auren.sh`) and downloads **`auren-overlay-v5.4.0.apk`** directly from the [v5.4.0 GitHub Release](https://github.com).
+* Streams `921600 bps` COBS-framed motor packets (`core/uart_bridge.py`) over USB-OTG (`/dev/ttyUSB*`, `/dev/ttyACM*`) or Bluetooth (`/dev/rfcomm*`) with automatic E-Stop zeroing when device tilt exceeds $35^\circ$.

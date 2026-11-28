@@ -1,18 +1,2 @@
 nohup: ignoring input
-Traceback (most recent call last):
-  File "<frozen runpy>", line 198, in _run_module_as_main
-  File "<frozen runpy>", line 88, in _run_code
-  File "/data/data/com.termux/files/home/a1b2c3/core/overlay_bridge.py", line 123, in <module>
-    srv = create_server(rt, host=args.host, port=args.port)
-  File "/data/data/com.termux/files/home/a1b2c3/core/overlay_bridge.py", line 113, in create_server
-    return HTTPServer((host, port), OverlayHandler)
-  File "/data/data/com.termux/files/usr/lib/python3.13/socketserver.py", line 457, in __init__
-    self.server_bind()
-    ~~~~~~~~~~~~~~~~^^
-  File "/data/data/com.termux/files/usr/lib/python3.13/http/server.py", line 140, in server_bind
-    socketserver.TCPServer.server_bind(self)
-    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^
-  File "/data/data/com.termux/files/usr/lib/python3.13/socketserver.py", line 478, in server_bind
-    self.socket.bind(self.server_address)
-    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^
-OSError: [Errno 98] Address already in use
+Auren Overlay Bridge listening on http://127.0.0.1:8765

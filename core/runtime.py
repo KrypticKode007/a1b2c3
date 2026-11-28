@@ -7,6 +7,7 @@ from core.capability_forge import CapabilityForge
 from core.omni_nervous_system import OmniNervousSystem
 from core.semantic_memory import enrich_memories_with_semantics
 from core.termux_sensor_bridge import read_device_tilt
+from core.uart_bridge import build_motor_packet, send_uart_frame
 from core.voice_and_llm import ask_local_ollama, speak_text
 
 LEDGER_PATH = pathlib.Path.home() / ".auren" / "temporal_ledger.json"
@@ -60,6 +61,9 @@ class AurenRuntime:
         state = self.nervous_system.tick(obs, actions, ranked_memories, jit_forge_callback=jit_cb)
         top_mem_texts = [m.get("text", "") for m in state.active_memories]
 
+        uart_pkt = build_motor_packet(state.actuator_command, state.estop_engaged)
+        uart_sent = send_uart_frame(uart_pkt) if state.actuator_command else False
+
         if state.estop_engaged:
             reply = "Safety interlock engaged. Actuators locked."
         else:
@@ -79,6 +83,8 @@ class AurenRuntime:
             "roll_deg": obs.get("roll_deg", 0.0),
             "pitch_deg": obs.get("pitch_deg", 0.0),
             "actuator_command": state.actuator_command,
+            "uart_packet_hex": uart_pkt.hex(),
+            "uart_transmitted": uart_sent,
             "top_memories": top_mem_texts,
             "reply": reply,
             "tts_spoken": tts_spoken,
