@@ -441,9 +441,35 @@ if __name__ == "__main__":
         assert app.bus.published_count >= 1
         print("CI Verification Passed: Unified Auren v5.0 World-Class Architecture verified.")
     elif "--server" in sys.argv:
-        import uvicorn
-        from web_hud import create_hud_app
-        print("Auren Living Avatar & HUD Server running on http://0.0.0")
-        uvicorn.run(create_hud_app(app), host="0.0.0.0", port=8765, log_level="info")
+        try:
+            import uvicorn
+            from web_hud import create_hud_app
+            print("Auren Living Avatar & HUD Server running on http://0.0.0")
+            uvicorn.run(create_hud_app(app), host="0.0.0.0", port=8765, log_level="info")
+        except ImportError:
+            from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+            from core.avatar_popup_ui import AVATAR_POPUP_HTML
+            from core.license_manager import LicenseManager
+            lm = LicenseManager()
+            class FallbackHandler(BaseHTTPRequestHandler):
+                def _send(self, code, ctype, data):
+                    self.send_response(code); self.send_header("Content-Type", ctype); self.end_headers()
+                    self.wfile.write(data if isinstance(data, bytes) else data.encode("utf-8"))
+                def do_GET(self):
+                    if self.path in ("/", "/avatar-popup"): return self._send(200, "text/html", AVATAR_POPUP_HTML)
+                    if self.path == "/avatar":
+                        ap = app.avatar.ensure_avatar_asset()
+                        return self._send(200, "image/png", open(ap, "rb").read()) if os.path.exists(ap) else self._send(404, "text/plain", "No avatar")
+                    if self.path == "/api/license": return self._send(200, "application/json", json.dumps(lm.get_status()))
+                    self._send(404, "text/plain", "Not found")
+                def do_POST(self):
+                    body = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))) or "{}")
+                    if self.path == "/api/action":
+                        txt = str(body.get("text", "")).strip()
+                        res = {"action": "recall", "results": app.recall_actr_memory(txt, top_k=5)} if body.get("action") == "recall" else {"action": "ask", "reply": app._respond(txt)}
+                        return self._send(200, "application/json", json.dumps(res, default=str))
+                    self._send(404, "application/json", '{"error":"not found"}')
+            print("Auren Living Avatar Server (stdlib mode) running on http://127.0.0")
+            ThreadingHTTPServer(("0.0.0.0", 8765), FallbackHandler).serve_forever()
     else:
         app.start()
