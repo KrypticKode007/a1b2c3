@@ -5,6 +5,7 @@ from typing import Any, Dict, List
 
 from core.capability_forge import CapabilityForge
 from core.omni_nervous_system import OmniNervousSystem
+from core.termux_sensor_bridge import read_device_tilt
 
 LEDGER_PATH = pathlib.Path.home() / ".auren" / "temporal_ledger.json"
 
@@ -25,16 +26,21 @@ def save_temporal_ledger(memories: List[Dict[str, Any]]) -> None:
 
 
 class AurenRuntime:
-    def __init__(self, enable_voice: bool = True, enable_vision: bool = True):
+    def __init__(self, enable_voice: bool = True, enable_vision: bool = True, use_live_sensors: bool = True):
         self.enable_voice = enable_voice
         self.enable_vision = enable_vision
+        self.use_live_sensors = use_live_sensors
         self.nervous_system = OmniNervousSystem()
         self.forge = CapabilityForge()
         self.memories = load_temporal_ledger()
 
     def process_cycle(self, payload: Dict[str, Any]) -> Dict[str, Any]:
-        text = str(payload.get("text", "")).strip()
-        actions = payload.get("actions", [
+        obs = dict(payload)
+        if self.use_live_sensors and "roll_deg" not in obs and "pitch_deg" not in obs:
+            obs.update(read_device_tilt())
+
+        text = str(obs.get("text", "")).strip()
+        actions = obs.get("actions", [
             {"name": "conversational_reply", "before": 0.7, "during": 0.8, "after": 0.75, "cost": 0.05},
             {"name": "robotics_actuate", "before": 0.6, "during": 0.7, "after": 0.70, "cost": 0.10},
         ])
@@ -48,7 +54,7 @@ class AurenRuntime:
                 return src
             return ""
 
-        state = self.nervous_system.tick(payload, actions, self.memories, jit_forge_callback=jit_cb)
+        state = self.nervous_system.tick(obs, actions, self.memories, jit_forge_callback=jit_cb)
         if text and not state.estop_engaged:
             self.memories.append({"text": text, "timestamps": [time.time()], "associative_weights": [0.35]})
             save_temporal_ledger(self.memories)
@@ -58,6 +64,8 @@ class AurenRuntime:
             "estop_engaged": state.estop_engaged,
             "selected_action": state.selected_action,
             "utility_score": round(state.utility_score, 4),
+            "roll_deg": obs.get("roll_deg", 0.0),
+            "pitch_deg": obs.get("pitch_deg", 0.0),
             "actuator_command": state.actuator_command,
             "forged_tool_output": forged["fn"]({"text": text}) if forged["fn"] else None,
         }

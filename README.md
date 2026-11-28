@@ -30,3 +30,20 @@ Install the native **`auren-overlay-v5.4.0.apk`** from GitHub Actions artifacts 
 
 ## Documentation
 * **Setup Guide:** `ONBOARDING.md` | **Security:** `SECURITY_WHITEPAPER.md` | **Commercial Licensing:** `PRICING.md` & `LICENSE`
+
+---
+
+## Unified Closed-Loop Formula Architecture (`formulas.py` & `core/omni_nervous_system.py`)
+
+[![Auren Unified Formula & Immune CI](https://github.com)](https://github.com)
+
+Every execution tick in **LifeBook Gen-1 (Auren)** is governed by a single closed-loop state transition:
+
+$$\mathbf{S}_{t+1} = \mathcal{I}_{\text{AST}} \left( \mathcal{G}_{\text{E-Stop}} \cdot \arg\max_{a \in \mathcal{A} \cup \mathcal{F}_{\text{JIT}}} \Big[ U_{\text{causal}}\big(a \mid \Phi_{\text{sec}}(\mathbf{r}_t), \mathbf{M}_t\big) + \lambda \sum_{i=1}^{k} A_i(t) \Big] \right)$$
+
+* **Threat Gate (`-nkryptd`):** $\Phi_{\text{sec}}(\mathbf{r}_t)$ drops prompt injections or unsafe payloads before cognition.
+* **ACT-R & Chronos Qualia (`Holonomic-Sentience-Core`):** $A_i(t) = \ln(\sum (t - t_{ij})^{-d}) + \sum W_k S_{ki}$ ranks memories by recency and context.
+* **Before $\rightarrow$ During $\rightarrow$ After Utility (`a1b2c3`):** $U_{\text{causal}}(a)$ scores historical alignment, live relevance, and predicted post-action value.
+* **Ollama JIT Capability Forge (`AI-Research-Lab`):** `core/capability_forge.py` synthesizes new Python tools via local Ollama when utility falls below $\theta_{\text{gap}}$, verified via strict AST sandboxing.
+* **Live Android IMU & StrongBox Interlock (`Hidden-Robotics`):** `core/termux_sensor_bridge.py` streams real accelerometer tilt (`termux-sensor`) into $\mathcal{G}_{\text{E-Stop}}$ to zero actuators if tilt exceeds $35^\circ$.
+* **Autonomous Immune Rollback (`Silent-failure-hunter-`):** $\mathcal{I}_{\text{AST}}$ blocks syntax faults and swallowed exceptions (`except: pass`), rolling back to safe state $\mathbf{S}_t$.
