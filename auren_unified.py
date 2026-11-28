@@ -495,7 +495,8 @@ if __name__ == "__main__":
                                     app.store_actr_memory(f"User: {txt} | Auren: {reply_txt}")
                                 except Exception:
                                     pass
-                                res = {"action": "ask", "reply": reply_txt, "emotion": emo}
+                                motor_state = app._dialogue_engine.motor.get_motor_state(emo)
+                                res = {"action": "ask", "reply": reply_txt, "emotion": emo, "motor": motor_state}
                             return self._send(200, "application/json", json.dumps(res, default=str))
                         self._send(404, "application/json", '{"error":"not found"}')
                     except Exception as exc:

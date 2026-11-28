@@ -3,7 +3,8 @@ import json
 import re
 import urllib.request
 from collections import deque
-from typing import Deque, Dict, List, Optional, Tuple
+from typing import Any, Deque, Dict, List, Optional, Tuple
+from core.anatomy_motor_cortex import AnatomyMotorCortex
 
 CODE_NOISE = ("def ", "import ", "class ", "self.", "return ", "http://", "```", "traceback")
 
@@ -12,6 +13,7 @@ class AttunedDialogueEngine:
 
     def __init__(self, max_turns: int = 8):
         self.history: Deque[Dict[str, str]] = deque(maxlen=max_turns)
+        self.motor = AnatomyMotorCortex()
 
     def detect_emotion(self, text: str) -> str:
         low = text.lower()
@@ -70,6 +72,16 @@ class AttunedDialogueEngine:
         low = clean_in.lower()
         prev_user = next((m["content"] for m in reversed(self.history) if m["role"] == "user"), "")
 
+        if any(w in low for w in ("anatomy", "muscle", "zygomaticus", "orbicularis", "masseter", "nerve", "vocal fold", "study human")):
+            reply, emotion = self.motor.study_anatomy(clean_in)
+            self.history.append({"role": "user", "content": clean_in})
+            self.history.append({"role": "assistant", "content": reply})
+            return reply, emotion
+        if any(w in low for w in ("how do you move", "how you speak", "adjust your", "tune your", "your face", "your voice", "smile more", "be warmer", "more expressive", "be serious")):
+            reply, emotion = self.motor.introspect_and_tune(clean_in)
+            self.history.append({"role": "user", "content": clean_in})
+            self.history.append({"role": "assistant", "content": reply})
+            return reply, emotion
         if any(g == low or low.startswith(g + " ") or low.startswith(g + ",") for g in ("hi", "hello", "hey", "good morning", "good evening")):
             reply, emotion = "Hello! It is genuinely wonderful to see and hear you. How are you feeling right now?", "joyful"
         elif emotion == "passionate":
