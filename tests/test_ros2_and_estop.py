@@ -21,3 +21,15 @@ def test_runtime_manual_estop_override(tmp_path, monkeypatch):
     rt.set_manual_estop(False)
     res2 = rt.process_cycle({"text": "Drive forward", "speak": False, "control_error": [0.8, 0.8], "control_error_dot": [0.0, 0.0]})
     assert res2["estop_engaged"] is False
+
+
+def test_builtin_battery_and_workspace_search():
+    from core.builtin_forged_tools import dispatch_builtin_skill
+
+    bat = dispatch_builtin_skill("Check device battery status")
+    assert bat["tool"] == "device_battery"
+    assert "percentage" in bat["data"]
+
+    srch = dispatch_builtin_skill("find file uart_bridge")
+    assert srch["tool"] == "workspace_search"
+    assert any("uart_bridge.py" in m for m in srch["matches"])

@@ -3,6 +3,7 @@ import pathlib
 import time
 from typing import Any, Dict, List
 
+from core.builtin_forged_tools import dispatch_builtin_skill
 from core.capability_forge import CapabilityForge
 from core.omni_nervous_system import OmniNervousSystem
 from core.ros2_wifi_bridge import broadcast_ros2_udp, format_ros2_twist_envelope
@@ -58,6 +59,7 @@ class AurenRuntime:
             {"name": "robotics_actuate", "before": 0.6, "during": 0.7, "after": 0.70, "cost": 0.10},
         ])
         forged: Dict[str, Any] = {"fn": None}
+        skill_out = dispatch_builtin_skill(text)
 
         def jit_cb(goal: str) -> str:
             src = self.forge.synthesize_tool_source(goal)
@@ -86,6 +88,8 @@ class AurenRuntime:
 
         if estop_active:
             reply = "Safety interlock engaged. Actuators locked."
+        elif skill_out:
+            reply = f"[{skill_out.get('tool')}] {skill_out}"
         else:
             reply = ask_local_ollama(text, top_mem_texts)
             if text:
@@ -111,5 +115,5 @@ class AurenRuntime:
             "top_memories": top_mem_texts,
             "reply": reply,
             "tts_spoken": tts_spoken,
-            "forged_tool_output": forged["fn"]({"text": text}) if forged["fn"] else None,
+            "forged_tool_output": (forged["fn"]({"text": text}) if forged["fn"] else None) or (skill_out or None),
         }
