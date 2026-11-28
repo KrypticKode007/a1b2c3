@@ -1,0 +1,27 @@
+name: LifeBook Lifecycle Verification
+
+on:
+  push:
+    branches: [ main, "chapter-*", "v2.0-*" ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  verify-awakening:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Verify Module Imports & Syntax
+        run: |
+          python -m py_compile agent.py philosophy_module.py childhood_memories.py main.py
+
+      - name: Run Complete Lifecycle Simulation (Non-Interactive Mode)
+        run: |
+          python main.py --ci
