@@ -9,5 +9,5 @@ jobs:
         with:
           python-version: '3.11'
       - run: pip install pytest numpy opencv-python-headless openai SpeechRecognition fastapi uvicorn websockets aiohttp
-      - run: pytest -v tests/test_evolution_gate.py
+      - run: python -m pytest -v tests/test_evolution_gate.py
       - run: python3 auren_unified.py --ci --no-voice --no-vision
