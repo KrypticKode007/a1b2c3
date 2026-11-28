@@ -37,26 +37,49 @@ const cv=document.getElementById("cv"),pod=document.getElementById("pod"),st=doc
 let speaking=false,listening=false,thinking=false,emotion="serene",blinkAmt=0,nextBlinkMs=performance.now()+2200,audioUnlocked=false;
 let targetYaw=0,targetPitch=0,curYaw=0,curPitch=0,curJaw=0,curSpread=0,curLipRound=0,curSmile=0.20,curBrow=0.08,curNod=0;
 let motor={smile_pull:0.20,brow_bias:0.08,expressiveness:1.05,articulation_depth:1.05,pitch_offset:0.0,rate_offset:0.0};
-let activeWord=null,cachedVoices=[],selectedVoiceIdx=-1,screenStream=null;
-let userMicLevel=0,micStats={samples:0,energySum:0,brightSum:0,startMs:0},audioCtx=null,micStream=null,analyser=null;
+let activeWord=null,cachedVoices=[],lockedVoiceURI=localStorage.getItem("auren_voice_uri")||"",screenStream=null;
 
-function loadVoices(){
-  if(!("speechSynthesis" in window))return;
+function getLockedFemaleVoice(){
+  if(!("speechSynthesis" in window))return null;
   const all=window.speechSynthesis.getVoices();
-  const en=all.filter(v=>/en/i.test(v.lang));
-  cachedVoices=en.length?en:all;
-  if(selectedVoiceIdx<0&&cachedVoices.length){
-    const fem=cachedVoices.findIndex(v=>/ava|samantha|victoria|aria|jenny|sonia|serena|female|woman|google uk english female/i.test(v.name)&&!/male|daniel|david|alex/i.test(v.name));
-    selectedVoiceIdx=fem>=0?fem:0;
+  if(!all.length)return null;
+  cachedVoices=all.filter(v=>/en/i.test(v.lang));
+  if(!cachedVoices.length)cachedVoices=all;
+  if(lockedVoiceURI){
+    const exact=cachedVoices.find(v=>v.voiceURI===lockedVoiceURI||v.name===lockedVoiceURI);
+    if(exact)return exact;
   }
+  const prefs=[
+    /google uk english female/i,
+    /ava|samantha|victoria|aria|jenny|sonia|serena|allison|karen|moira|tessa/i,
+    /female|woman/i,
+    /google us english/i
+  ];
+  let chosen=null;
+  for(const rx of prefs){
+    chosen=cachedVoices.find(v=>rx.test(v.name)&&!/male|daniel|david|alex|fred|jorge|thomas/i.test(v.name));
+    if(chosen)break;
+  }
+  if(!chosen)chosen=cachedVoices.find(v=>!/male|daniel|david|alex|fred/i.test(v.name))||cachedVoices;
+  if(chosen){
+    lockedVoiceURI=chosen.voiceURI||chosen.name;
+    localStorage.setItem("auren_voice_uri",lockedVoiceURI);
+  }
+  return chosen;
 }
-if("speechSynthesis" in window){loadVoices();window.speechSynthesis.onvoiceschanged=loadVoices}
+function loadVoices(){getLockedFemaleVoice();}
+if("speechSynthesis" in window){getLockedFemaleVoice();window.speechSynthesis.onvoiceschanged=getLockedFemaleVoice;}
 function cycleVoice(){
-  loadVoices();
-  if(!cachedVoices.length){rep.textContent="No TTS voices available.";return}
-  selectedVoiceIdx=(selectedVoiceIdx+1)%cachedVoices.length;
-  rep.textContent="Voice: "+cachedVoices[selectedVoiceIdx].name;
-  speakEmotional("Listening to how you speak helps me shape my voice and lips naturally.",emotion);
+  getLockedFemaleVoice();
+  const femList=cachedVoices.filter(v=>!/male|daniel|david|alex|fred|jorge|thomas/i.test(v.name));
+  const pool=femList.length?femList:cachedVoices;
+  if(!pool.length){rep.textContent="No TTS voices available.";return;}
+  const curIdx=pool.findIndex(v=>(v.voiceURI||v.name)===lockedVoiceURI);
+  const next=pool[(curIdx+1)%pool.length];
+  lockedVoiceURI=next.voiceURI||next.name;
+  localStorage.setItem("auren_voice_uri",lockedVoiceURI);
+  rep.textContent="Locked voice: "+next.name;
+  speakEmotional("This is my locked voice. I will keep this exact voice for you.",emotion);
 }
 function syncState(){
   pod.className="pod"+(pod.classList.contains("collapsed")?" collapsed":"")+(speaking?" speaking":listening?" listening":"");
@@ -96,7 +119,7 @@ function speakEmotional(text,emo){
   emotion=emo||"serene";syncState();
   if(!("speechSynthesis" in window)||!text)return;
   loadVoices();window.speechSynthesis.cancel();activeWord=null;
-  const voice=cachedVoices[selectedVoiceIdx]||null;
+  const voice=getLockedFemaleVoice();
   const phrases=text.match(/[^.!?,;:—]+[.!?,;:—]*/g)||[text];
   const baseP=1.06+(motor.pitch_offset||0);
   const baseR=0.94+(motor.rate_offset||0);
