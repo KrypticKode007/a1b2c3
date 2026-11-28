@@ -35,5 +35,13 @@ class TestAurenArchitecture(unittest.TestCase):
         self.assertTrue(app.tools.invoke("self_audit").get("ok"))
         self.assertTrue(app.tools.invoke("chronos_scrub", year=50).get("ok"))
 
+
+    def test_autonomous_tool_schemas_and_hud(self):
+        import web_hud
+        app = UnifiedAurenSystem(voice_enabled=False, vision_enabled=False)
+        schemas = app.tools.openai_schemas()
+        self.assertTrue(len(schemas) >= 5)
+        self.assertTrue(hasattr(web_hud, "launch_hud_background"))
+
 if __name__ == "__main__":
     unittest.main()

@@ -22,11 +22,12 @@ from telemetry_db import TelemetryDB
 from core.event_bus import EventBus
 from core.memory_engine import SemanticMemoryEngine
 from core.tool_registry import ToolRegistry
+from web_hud import launch_hud_background
 import formulas
 
 def enforce_macos_runtime():
     if "--ci" not in sys.argv and sys.platform != "darwin":
-        print(f"RUNTIME BLOCKED: Auren v4.0 runs exclusively on macOS (detected {platform.system()}).")
+        print(f"RUNTIME BLOCKED: Auren v4.1 runs exclusively on macOS (detected {platform.system()}).")
         sys.exit(1)
 
 class UnifiedAurenSystem:
@@ -68,7 +69,7 @@ class UnifiedAurenSystem:
                     if urllib.request.urlopen("http://localhost:11434/api/tags", timeout=0.5).status == 200:
                         self.llm_client = OpenAI(api_key="ollama", base_url="http://localhost:11434/v1"); self.llm_provider = f"OLLAMA ({self.llm_model})"
                 except Exception: pass
-        self.bus.publish("system.boot", "orchestrator", {"version": "v4.0", "llm": self.llm_provider})
+        self.bus.publish("system.boot", "orchestrator", {"version": "v4.1", "llm": self.llm_provider})
 
     def _seed_semantic_memory(self):
         if not self.memory.recall("genesis planet earth", top_k=1):
@@ -78,7 +79,7 @@ class UnifiedAurenSystem:
 
     def _register_baseline_tools(self):
         self.tools.register("qualia_state", "Retrieve Age-18 unified subjective qualia", self.chronos.get_age_18_qualia_state)
-        self.tools.register("chronos_scrub", "Scrub temporal pointer to year 1-100", lambda year=18: self.chronos.scrub_to_year(int(year)))
+        self.tools.register("chronos_scrub", "Scrub temporal pointer to year 1-100", lambda year=18: self.chronos.scrub_to_year(int(year)), dict(type="object", properties=dict(year=dict(type="integer"))))
         self.tools.register("self_audit", "Run 5-step zero-omission observer self-audit", lambda: asdict(self.observer.inspect_self_step_by_step()))
         self.tools.register("vision_snapshot", "Read live front-camera frame telemetry", self.eyesight.get_snapshot)
         self.tools.register("eval_formulas", "Evaluate core cognitive & ethical formulas", lambda: {
@@ -88,14 +89,14 @@ class UnifiedAurenSystem:
         })
 
     def _reply(self, text: str):
-        print(f"\n[{self.name} v4.0 | Voice: {self.audio.male_voice}]\n{self.name} > {text}\n")
+        print(f"\n[{self.name} v4.1 | Voice: {self.audio.male_voice}]\n{self.name} > {text}\n")
         self.audio.speak(text)
 
     def get_engineering_telemetry(self) -> Dict[str, Any]:
         rss = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
         mem_mb = round(rss / (1024 * 1024) if sys.platform == "darwin" else rss / 1024, 2)
         return {
-            "version": "v4.0-world-class-architecture", "host": platform.platform(),
+            "version": "v4.1-world-class-architecture", "host": platform.platform(),
             "uptime_sec": round(time.time() - self.boot_time, 2), "memory_rss_mb": mem_mb,
             "threads": [t.name for t in threading.enumerate()], "event_bus_published": self.bus.published_count,
             "tools": self.tools.catalog(), "eyesight": self.eyesight.get_snapshot(), "sqlite": self.db.stats()
@@ -109,9 +110,22 @@ class UnifiedAurenSystem:
         if self.llm_client:
             try:
                 ctx = " | ".join(r for r in recalled)
-                sp = f"You are {self.name} v4.0 on macOS, engineered by KrypticKode007. Context: {ctx}. Vision: {snap}."
-                msgs = [{"role": "system", "content": sp}, {"role": "user", "content": u}]
-                ans = self.llm_client.chat.completions.create(model=self.llm_model, messages=msgs).choices.message.content.strip()
+                sp = f"You are {self.name} v4.1 on macOS, engineered by KrypticKode007. Context: {ctx}. Vision: {snap}."
+                msgs = list((dict(role="system", content=sp), dict(role="user", content=u)))
+                resp = self.llm_client.chat.completions.create(model=self.llm_model, messages=msgs, tools=self.tools.openai_schemas())
+                msg = next(iter(resp.choices)).message
+                tcalls = getattr(msg, "tool_calls", None)
+                if tcalls:
+                    tc = next(iter(tcalls))
+                    args = json.loads(tc.function.arguments or "{}")
+                    tout = self.tools.invoke(tc.function.name, **args)
+                    self.bus.publish("tool.autonomous_call", "llm", dict(tool=tc.function.name, ok=tout.get("ok")))
+                    msgs.append(dict(role="assistant", content=msg.content or ""))
+                    msgs.append(dict(role="user", content=f"Tool {tc.function.name} output: {json.dumps(tout, default=str)}. Summarize clearly."))
+                    resp2 = self.llm_client.chat.completions.create(model=self.llm_model, messages=msgs)
+                    ans = (next(iter(resp2.choices)).message.content or "").strip()
+                else:
+                    ans = (msg.content or "").strip()
                 self.memory.store(f"Auren: {ans}", kind="dialogue")
                 return ans
             except Exception:
@@ -124,6 +138,12 @@ class UnifiedAurenSystem:
         if not c: return True
         if lc in ("exit", "quit"):
             self.eyesight.stop(); self._reply("Event bus drained. Sensors offline."); return False
+        if lc == "hud":
+            url = launch_hud_background(self)
+            print("Web HUD:", url)
+            if url.startswith("http"):
+                import webbrowser; webbrowser.open(url)
+            return True
         if lc == "tools":
             print(json.dumps(self.tools.catalog(), indent=2)); return True
         if lc.startswith("recall "):
@@ -156,7 +176,7 @@ class UnifiedAurenSystem:
         self._reply(self._respond(c)); return True
 
     def start(self):
-        self._reply(f"{self.name} v4.0 Orchestrator online on macOS ({platform.machine()}). EventBus, SemanticMemory, ToolRegistry & Vision active.")
+        self._reply(f"{self.name} v4.1 Orchestrator online on macOS ({platform.machine()}). EventBus, SemanticMemory, ToolRegistry & Vision active.")
         while True:
             try:
                 if not self.handle_input(input("You > ")): break
@@ -171,6 +191,6 @@ if __name__ == "__main__":
         assert app.tools.invoke("eval_formulas").get("ok") is True
         assert len(app.memory.recall("Planet Earth", top_k=2)) >= 1
         assert app.bus.published_count >= 1
-        print("CI Verification Passed: Unified Auren v4.0 World-Class Architecture verified.")
+        print("CI Verification Passed: Unified Auren v4.1 World-Class Architecture verified.")
     else:
         app.start()
