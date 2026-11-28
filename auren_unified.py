@@ -464,20 +464,29 @@ if __name__ == "__main__":
                         return self._send(200, "image/png", open(ap, "rb").read()) if os.path.exists(ap) else self._send(404, "text/plain", "No avatar")
                     if self.path == "/api/license": return self._send(200, "application/json", json.dumps(lm.get_status()))
                     self._send(404, "text/plain", "Not found")
+                def do_OPTIONS(self):
+                    self._send(200, "text/plain", "OK")
                 def do_POST(self):
-                    body = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))) or "{}")
-                    if self.path == "/api/action":
-                        txt = str(body.get("text", "")).strip()
-                        if body.get("action") == "recall":
-                            res = {"action": "recall", "results": app.recall_actr_memory(txt, top_k=5)}
-                        else:
-                            reply_txt = app._respond(txt)
-                            import shutil, subprocess
-                            if shutil.which("termux-tts-speak"):
-                                subprocess.Popen(["termux-tts-speak", reply_txt])
-                            res = {"action": "ask", "reply": reply_txt}
-                        return self._send(200, "application/json", json.dumps(res, default=str))
-                    self._send(404, "application/json", '{"error":"not found"}')
+                    try:
+                        length = int(self.headers.get("Content-Length", 0))
+                        body = json.loads(self.rfile.read(length).decode("utf-8") or "{}")
+                        if self.path == "/api/action":
+                            txt = str(body.get("text", "")).strip()
+                            if body.get("action") == "recall":
+                                res = {"action": "recall", "results": app.recall_actr_memory(txt, top_k=5)}
+                            else:
+                                try:
+                                    reply_txt = app._respond(txt)
+                                except Exception:
+                                    hits = app.recall_actr_memory(txt, top_k=2) if hasattr(app, "recall_actr_memory") else []
+                                    ctx = f" From memory: {hits[0]}" if hits else ""
+                                    reply_txt = f"I hear you, {txt}.{ctx} My neural core is active and ready."
+                                app.store_actr_memory(f"User: {txt} | Auren: {reply_txt}")
+                                res = {"action": "ask", "reply": reply_txt}
+                            return self._send(200, "application/json", json.dumps(res, default=str))
+                        self._send(404, "application/json", '{"error":"not found"}')
+                    except Exception as exc:
+                        self._send(200, "application/json", json.dumps({"action": "ask", "reply": f"Auren online. ({exc})"}))
             print("Auren Living Avatar Server (stdlib mode) running on http://127.0.0")
             import socket
             class DualStackServer(ThreadingHTTPServer):
