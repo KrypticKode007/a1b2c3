@@ -57,12 +57,14 @@ class AttunedDialogueEngine:
             pass
         return None
 
-    def respond_with_emotion(self, user_text: str, memory_hits: Optional[List[Dict]] = None) -> Tuple[str, str]:
+    def respond_with_emotion(self, user_text: str, memory_hits: Optional[List[Dict]] = None, vocal_profile: Optional[Dict] = None) -> Tuple[str, str]:
         clean_in = " ".join(user_text.split()).strip()
         if not clean_in:
             return "I am right here with you. Speak whenever you are ready.", "serene"
 
-        emotion = self.detect_emotion(clean_in)
+        vocal_emo = self.motor.observe_human_vocals(vocal_profile or {})
+        text_emo = self.detect_emotion(clean_in)
+        emotion = text_emo if text_emo != 'serene' else (vocal_emo or 'serene')
         llm_reply = self._try_ollama(clean_in, emotion)
         if llm_reply:
             self.history.append({"role": "user", "content": clean_in})

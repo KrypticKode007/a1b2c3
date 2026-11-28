@@ -490,7 +490,7 @@ if __name__ == "__main__":
                             if body.get("action") == "recall":
                                 res = {"action": "recall", "results": app.recall_actr_memory(txt, top_k=5)}
                             else:
-                                reply_txt, emo = app._dialogue_engine.respond_with_emotion(txt)
+                                reply_txt, emo = app._dialogue_engine.respond_with_emotion(txt, vocal_profile=body.get('vocal_profile'))
                                 try:
                                     app.store_actr_memory(f"User: {txt} | Auren: {reply_txt}")
                                 except Exception:

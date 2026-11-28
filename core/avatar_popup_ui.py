@@ -28,16 +28,17 @@ button.sec.on{background:#ffd54f;color:#12100b}
   <div class="stage" onclick="if(document.getElementById('pod').classList.contains('collapsed'))toggleCollapse(event)">
     <canvas id="cv" width="512" height="512"></canvas>
   </div>
-  <div class="status-row"><span><span class="dot"></span><span id="state-txt">MOTOR CORTEX ACTIVE</span></span><span id="emo-txt">SERENE</span></div>
-  <div id="reply" class="reply">Tap Mic, Study, Vox, Screen, or talk below.</div>
-  <div class="controls"><button id="micBtn" class="sec" onclick="toggleMic()">Mic</button><button class="sec" onclick="sendPrompt('Study human anatomy')" title="Study Anatomy">Study</button><button class="sec" onclick="cycleVoice()" title="Switch Voice">Vox</button><button id="scrBtn" class="sec" onclick="captureScreen()">Screen</button><input id="q" placeholder="Talk..." onkeydown="if(event.key==='Enter')sendPrompt()"><button onclick="sendPrompt()">Send</button></div>
+  <div class="status-row"><span><span class="dot"></span><span id="state-txt">VOCAL CORTEX READY</span></span><span id="emo-txt">SERENE</span></div>
+  <div id="reply" class="reply">Tap Mic to let Auren listen to your voice &amp; tone, or tap Study.</div>
+  <div class="controls"><button id="micBtn" class="sec" onclick="toggleMic()">Mic</button><button class="sec" onclick="sendPrompt('Study human vocal folds and mouth positioning')">Study</button><button class="sec" onclick="cycleVoice()">Vox</button><button id="scrBtn" class="sec" onclick="captureScreen()">Screen</button><input id="q" placeholder="Talk..." onkeydown="if(event.key==='Enter')sendPrompt()"><button onclick="sendPrompt()">Send</button></div>
 </div>
 <script>
 const cv=document.getElementById("cv"),pod=document.getElementById("pod"),st=document.getElementById("state-txt"),emoEl=document.getElementById("emo-txt"),rep=document.getElementById("reply");
 let speaking=false,listening=false,thinking=false,emotion="serene",blinkAmt=0,nextBlinkMs=performance.now()+2200,audioUnlocked=false;
 let targetYaw=0,targetPitch=0,curYaw=0,curPitch=0,curJaw=0,curSpread=0,curLipRound=0,curSmile=0.20,curBrow=0.08,curNod=0;
-let motor={smile_pull:0.20,brow_bias:0.08,expressiveness:1.0,pitch_offset:0.0,rate_offset:0.0};
+let motor={smile_pull:0.20,brow_bias:0.08,expressiveness:1.05,articulation_depth:1.05,pitch_offset:0.0,rate_offset:0.0};
 let activeWord=null,cachedVoices=[],selectedVoiceIdx=-1,screenStream=null;
+let userMicLevel=0,micStats={samples:0,energySum:0,brightSum:0,startMs:0},audioCtx=null,micStream=null,analyser=null;
 
 function loadVoices(){
   if(!("speechSynthesis" in window))return;
@@ -54,20 +55,18 @@ function cycleVoice(){
   loadVoices();
   if(!cachedVoices.length){rep.textContent="No TTS voices available.";return}
   selectedVoiceIdx=(selectedVoiceIdx+1)%cachedVoices.length;
-  const v=cachedVoices[selectedVoiceIdx];
-  rep.textContent="Voice: "+v.name;
-  speakEmotional("Hello, watch how naturally my lips move with every word.",emotion);
+  rep.textContent="Voice: "+cachedVoices[selectedVoiceIdx].name;
+  speakEmotional("Listening to how you speak helps me shape my voice and lips naturally.",emotion);
 }
 function syncState(){
   pod.className="pod"+(pod.classList.contains("collapsed")?" collapsed":"")+(speaking?" speaking":listening?" listening":"");
-  st.textContent=speaking?"SPEAKING (HUMANOID RIG)":listening?"LISTENING":thinking?"REFLECTING...":"MOTOR CORTEX ACTIVE";
+  st.textContent=speaking?"SPEAKING (ARTICULATING)":listening?"LISTENING TO VOCALS":thinking?"ATTUNING...":"VOCAL CORTEX READY";
   emoEl.textContent=emotion.toUpperCase();
 }
 function toggleCollapse(e){e.stopPropagation();pod.classList.toggle("collapsed");document.querySelector(".min-btn").textContent=pod.classList.contains("collapsed")?"+":"–"}
 function unlockAudio(){if(audioUnlocked||!("speechSynthesis" in window))return;const u=new SpeechSynthesisUtterance("");window.speechSynthesis.speak(u);audioUnlocked=true}
 cv.addEventListener("pointermove",(e)=>{const r=cv.getBoundingClientRect();targetYaw=((e.clientX-r.left)/r.width-0.5)*1.25;targetPitch=((e.clientY-r.top)/r.height-0.5)*1.05});
 cv.addEventListener("pointerleave",()=>{targetYaw=0;targetPitch=0});
-
 function wordToVisemes(word){
   const clean=String(word||"").toLowerCase().replace(/[^a-z]/g,"");
   if(!clean)return [];
@@ -84,7 +83,7 @@ function wordToVisemes(word){
     else if(/^[wq]/.test(tok)) out.push({open:0.35,spread:-0.50,round:0.90});
     else out.push({open:0.32,spread:0.12,round:0.0});
   }
-  out.push({open:0.08,spread:0.0,round:0.0});
+  out.push({open:0.06,spread:0.0,round:0.0});
   return out;
 }
 function scheduleWordLipSync(word,rate){
@@ -101,7 +100,7 @@ function speakEmotional(text,emo){
   const phrases=text.match(/[^.!?,;:—]+[.!?,;:—]*/g)||[text];
   const baseP=1.06+(motor.pitch_offset||0);
   const baseR=0.94+(motor.rate_offset||0);
-  const swing=0.12*(motor.expressiveness||1.0);
+  const swing=0.13*(motor.expressiveness||1.0);
   let idx=0,boundaryFired=false,fallbackTimer=null;
   function clearFallback(){if(fallbackTimer){clearInterval(fallbackTimer);fallbackTimer=null}}
   function speakNextPhrase(){
@@ -114,7 +113,7 @@ function speakEmotional(text,emo){
     const isQ=part.endsWith("?"),isEx=part.endsWith("!"),isPause=/[,;:—]$/.test(part);
     const wave=Math.sin(idx*2.1)*swing;
     const rate=Math.max(0.72,Math.min(1.30,baseR+(isEx?0.06:(isPause?-0.04:0))+(idx%2===0?0.03:-0.03)));
-    const pitch=Math.max(0.65,Math.min(1.60,baseP+wave+(isQ?0.18:(isEx?0.10:(isPause?0.05:-0.04)))));
+    const pitch=Math.max(0.65,Math.min(1.62,baseP+wave+(isQ?0.19:(isEx?0.11:(isPause?0.05:-0.04)))));
     u.rate=rate;u.pitch=pitch;
     u.onstart=()=>{
       if(!speaking){speaking=true;thinking=false;syncState()}
@@ -123,24 +122,37 @@ function speakEmotional(text,emo){
       let wi=0;
       if(words.length>0)scheduleWordLipSync(words[0],rate);
       const stepMs=Math.max(150,Math.round(56000/(155*rate)));
-      fallbackTimer=setInterval(()=>{
-        if(boundaryFired)return;
-        wi++;
-        if(wi<words.length)scheduleWordLipSync(words[wi],rate);
-      },stepMs);
+      fallbackTimer=setInterval(()=>{if(boundaryFired)return;wi++;if(wi<words.length)scheduleWordLipSync(words[wi],rate)},stepMs);
     };
-    u.onboundary=(e)=>{
-      if(e.name==="word"||typeof e.charIndex==="number"){
-        boundaryFired=true;
-        const m=part.slice(e.charIndex).match(/^[^\s.!?,;:—]+/);
-        if(m&&m[0])scheduleWordLipSync(m[0],rate);
-      }
-    };
+    u.onboundary=(e)=>{if(e.name==="word"||typeof e.charIndex==="number"){boundaryFired=true;const m=part.slice(e.charIndex).match(/^[^\s.!?,;:—]+/);if(m&&m[0])scheduleWordLipSync(m[0],rate)}};
     u.onend=()=>{clearFallback();activeWord=null;setTimeout(speakNextPhrase,isPause?70:155)};
     u.onerror=()=>{clearFallback();speaking=false;activeWord=null;syncState()};
     window.speechSynthesis.speak(u);
   }
   speakNextPhrase();
+}
+async function startAcousticMonitor(){
+  try{
+    if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)return;
+    micStream=await navigator.mediaDevices.getUserMedia({audio:true});
+    audioCtx=new (window.AudioContext||window.webkitAudioContext)();
+    const src=audioCtx.createMediaStreamSource(micStream);
+    analyser=audioCtx.createAnalyser();analyser.fftSize=256;
+    src.connect(analyser);
+    micStats={samples:0,energySum:0,brightSum:0,startMs:performance.now()};
+  }catch(e){}
+}
+function stopAcousticMonitor(spokenText){
+  let profile=null;
+  if(micStats.samples>0){
+    const durSec=Math.max(0.5,(performance.now()-micStats.startMs)/1000);
+    const words=(spokenText||"").trim().split(/\s+/).filter(Boolean).length;
+    profile={energy:micStats.energySum/micStats.samples,brightness:micStats.brightSum/micStats.samples,wpm:(words/durSec)*60};
+  }
+  userMicLevel=0;
+  if(micStream){micStream.getTracks().forEach(tr=>tr.stop());micStream=null}
+  if(audioCtx){audioCtx.close().catch(()=>{});audioCtx=null;analyser=null}
+  return profile;
 }
 async function captureScreen(){
   unlockAudio();
@@ -156,14 +168,14 @@ async function captureScreen(){
     rep.textContent=d.reply;thinking=false;speakEmotional(d.reply,d.emotion||"curious");
   }catch(err){thinking=false;syncState();rep.textContent="Screen vision cancelled or unavailable."}
 }
-async function sendPrompt(overrideText){
+async function sendPrompt(overrideText,vocalProfile){
   unlockAudio();
   const inp=document.getElementById("q"),text=String(overrideText||inp.value||"").trim();
   if(!text)return;
   if(!overrideText)inp.value="";
   thinking=true;syncState();
   try{
-    const r=await fetch("/api/action",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"ask",text})});
+    const r=await fetch("/api/action",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"ask",text,vocal_profile:vocalProfile||null})});
     const d=await r.json();
     if(d.motor)motor=Object.assign(motor,d.motor);
     rep.textContent=d.reply;thinking=false;speakEmotional(d.reply,d.emotion||"serene");
@@ -175,9 +187,14 @@ function toggleMic(){
   if(!SR){rep.textContent="Use Chrome/Safari for native voice mic.";return}
   if(listening&&recog){recog.stop();return}
   recog=new SR();recog.lang="en-US";recog.interimResults=false;
-  recog.onstart=()=>{listening=true;document.getElementById("micBtn").classList.add("on");syncState()};
-  recog.onresult=(e)=>{const spoken=e.results[0][0].transcript;rep.textContent="You: "+spoken;sendPrompt(spoken)};
-  recog.onend=recog.onerror=()=>{listening=false;document.getElementById("micBtn").classList.remove("on");syncState()};
+  let captured="";
+  recog.onstart=()=>{listening=true;document.getElementById("micBtn").classList.add("on");syncState();startAcousticMonitor()};
+  recog.onresult=(e)=>{captured=e.results[0][0].transcript;rep.textContent="You: "+captured};
+  recog.onend=recog.onerror=()=>{
+    listening=false;document.getElementById("micBtn").classList.remove("on");syncState();
+    const prof=stopAcousticMonitor(captured);
+    if(captured)sendPrompt(captured,prof);
+  };
   recog.start();
 }
 const gl=cv.getContext("webgl");
@@ -211,13 +228,13 @@ void main(){
   uv.y+=uSmile*0.018*cornerMask;
 
   float mouthY=uMouthY;
-  float halfW=0.068*(1.0+uSpread*0.26-uRound*0.24);
+  float halfW=0.066*(1.0+uSpread*0.26-uRound*0.24);
   float dx=(uv.x-0.5)/halfW;
   float arch=pow(clamp(1.0-dx*dx,0.0,1.0),1.45);
   float dy=uv.y-mouthY;
 
-  float upperOpen=uJaw*0.010*arch;
-  float lowerOpen=uJaw*0.026*arch;
+  float upperOpen=uJaw*0.008*arch;
+  float lowerOpen=uJaw*0.025*arch;
   float cavityBlend=0.0;
 
   float periOral=exp(-dy*dy*900.0)*exp(-dx*dx*0.95);
@@ -225,8 +242,8 @@ void main(){
 
   if(uJaw>0.005 && abs(dx)<1.18){
     if(dy>=-upperOpen && dy<=lowerOpen){
-      float dTop=smoothstep(-upperOpen,-upperOpen+0.0035,dy);
-      float dBot=1.0-smoothstep(lowerOpen-0.0035,lowerOpen,dy);
+      float dTop=smoothstep(-upperOpen,-upperOpen+0.0032,dy);
+      float dBot=1.0-smoothstep(lowerOpen-0.0032,lowerOpen,dy);
       float dSide=smoothstep(1.06,0.88,abs(dx));
       cavityBlend=dTop*dBot*dSide;
     }else if(dy>lowerOpen){
@@ -235,7 +252,7 @@ void main(){
       uv.y-=lowerOpen*chinFalloff;
     }else{
       float distAbove=-upperOpen-dy;
-      float upperFalloff=exp(-distAbove*38.0)*exp(-dx*dx*1.2);
+      float upperFalloff=exp(-distAbove*44.0)*exp(-dx*dx*1.3);
       uv.y+=upperOpen*upperFalloff;
     }
   }
@@ -267,41 +284,20 @@ void main(){
   col.rgb+=vec3(1.0,0.78,0.20)*auraMask*uEnergy*0.20;
   gl_FragColor=col;
 }`;
-function mkShader(type,src){const s=gl.createShader(type);gl.shaderSource(s,src);gl.compileShader(s);return s}
-const prog=gl.createProgram();
-gl.attachShader(prog,mkShader(gl.VERTEX_SHADER,vsSrc));
-gl.attachShader(prog,mkShader(gl.FRAGMENT_SHADER,fsSrc));
-gl.linkProgram(prog);gl.useProgram(prog);
-const buf=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,buf);
-gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,1,1]),gl.STATIC_DRAW);
-const loc=gl.getAttribLocation(prog,"p");gl.enableVertexAttribArray(loc);gl.vertexAttribPointer(loc,2,gl.FLOAT,false,0,0);
-const tex=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,tex);
-gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);
-gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
-gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
-const portrait=new Image();portrait.crossOrigin="anonymous";
-let detectedMouthY=0.648;
-portrait.onload=()=>{
-  gl.bindTexture(gl.TEXTURE_2D,tex);
-  gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,portrait);
-  try{
-    const c2=document.createElement("canvas");c2.width=128;c2.height=128;
-    const x2=c2.getContext("2d");x2.drawImage(portrait,0,0,128,128);
-    const imgd=x2.getImageData(56,74,16,18).data;
-    let bestRow=83,minLum=1e9;
-    for(let r=0;r<18;r++){
-      let lum=0;
-      for(let col=0;col<16;col++){const i=(r*16+col)*4;lum+=imgd[i]+imgd[i+1]+imgd[i+2];}
-      if(lum<minLum){minLum=lum;bestRow=74+r;}
-    }
-    detectedMouthY=(bestRow+0.5)/128.0;
-  }catch(e){}
-};
-portrait.src="/avatar";
-const uRot=gl.getUniformLocation(prog,"uRot"),uJaw=gl.getUniformLocation(prog,"uJaw"),uMouthY=gl.getUniformLocation(prog,"uMouthY"),uSpread=gl.getUniformLocation(prog,"uSpread"),uRound=gl.getUniformLocation(prog,"uRound"),uSmile=gl.getUniformLocation(prog,"uSmile"),uBrow=gl.getUniformLocation(prog,"uBrow"),uBlink=gl.getUniformLocation(prog,"uBlink"),uEnergy=gl.getUniformLocation(prog,"uEnergy");
 function renderLoop(nowMs){
   const sec=nowMs*0.001;curNod*=0.88;
   const exp=motor.expressiveness||1.0;
+  const art=motor.articulation_depth||1.05;
+  if(listening&&analyser){
+    const bins=new Uint8Array(analyser.frequencyBinCount);
+    analyser.getByteFrequencyData(bins);
+    let lowE=0,highE=0;
+    for(let i=0;i<bins.length;i++){if(i<16)lowE+=bins[i];else highE+=bins[i]}
+    const rms=(lowE+highE)/(bins.length*255);
+    const bright=highE/Math.max(1,lowE+highE);
+    userMicLevel=rms;
+    micStats.samples++;micStats.energySum+=rms;micStats.brightSum+=bright;
+  }
   let targetJaw=0,targetSpread=0,targetRound=0,energy=0.10;
   if(speaking&&activeWord){
     const elapsed=nowMs-activeWord.start;
@@ -310,15 +306,19 @@ function renderLoop(nowMs){
     const pulse=Math.sin(localPhase*Math.PI);
     const vis=activeWord.vis[Math.min(idx,activeWord.vis.length-1)];
     if(idx<activeWord.vis.length&&vis){
-      targetJaw=vis.open*pulse*exp;
+      targetJaw=vis.open*pulse*art;
       targetSpread=vis.spread*pulse;
       targetRound=vis.round*pulse;
       energy=0.25+targetJaw*0.75;
     }
-  }else if(listening){energy=0.32;targetJaw=0.04}
-  curJaw+=(targetJaw-curJaw)*0.34;
-  curSpread+=(targetSpread-curSpread)*0.30;
-  curLipRound+=(targetRound-curLipRound)*0.30;
+  }else if(listening){
+    energy=0.25+userMicLevel*1.8;
+    targetJaw=0.02;
+    curNod=Math.sin(sec*5.0)*userMicLevel*0.35;
+  }
+  curJaw+=(targetJaw-curJaw)*0.36;
+  curSpread+=(targetSpread-curSpread)*0.32;
+  curLipRound+=(targetRound-curLipRound)*0.32;
   const microSmile=(motor.smile_pull||0.20)+Math.sin(sec*1.7)*0.04*exp;
   const microBrow=(motor.brow_bias||0.08)+Math.cos(sec*2.3)*0.05*exp+(speaking?Math.sin(sec*4.1)*0.04:0);
   curSmile+=(microSmile-curSmile)*0.08;
