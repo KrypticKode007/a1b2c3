@@ -11,25 +11,29 @@ HUD_HTML = """<!DOCTYPE html>
 <head>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <style>
-  body { margin:0; background:#0c0e14; color:#ffd54f; font-family:monospace; padding:12px; }
-  .orb { width:84px; height:84px; margin:8px auto; border-radius:50%;
+  body { margin:0; background:#0c0e14; color:#ffd54f; font-family:monospace; padding:10px; }
+  .orb { width:76px; height:76px; margin:6px auto; border-radius:50%;
          background:radial-gradient(circle,#ffd54f 10%,#ff6f00 60%,#0c0e14 95%);
          box-shadow:0 0 24px #ffd54f88; transition:transform 0.15s; }
   .estop { background:radial-gradient(circle,#ff5252 15%,#b71c1c 70%,#0c0e14 95%) !important;
            box-shadow:0 0 28px #ff5252aa !important; }
-  .card { background:#151924; border:1px solid #ffd54f44; border-radius:10px; padding:8px; margin-top:8px; font-size:12px; }
-  input { width:72%; background:#1a1f2e; color:#fff; border:1px solid #ffd54f66; border-radius:6px; padding:6px; }
-  button { width:24%; background:#ffd54f; color:#0c0e14; border:none; border-radius:6px; padding:6px; font-weight:bold; }
+  .card { background:#151924; border:1px solid #ffd54f44; border-radius:10px; padding:8px; margin-top:7px; font-size:12px; }
+  .row { display:flex; gap:4px; margin-top:7px; }
+  input { flex:1; background:#1a1f2e; color:#fff; border:1px solid #ffd54f66; border-radius:6px; padding:6px; }
+  button { background:#ffd54f; color:#0c0e14; border:none; border-radius:6px; padding:6px 9px; font-weight:bold; }
 </style>
 </head>
 <body>
   <div id="orb" class="orb"></div>
   <div id="status" class="card">Connecting to Auren Core...</div>
-  <div style="margin-top:8px;display:flex;justify-content:space-between;">
-    <input id="cmd" placeholder="Speak or command Auren..." />
+  <div class="row">
+    <input id="cmd" placeholder="Ask or speak to Auren..." />
+    <button onclick="startMic()">Mic</button>
     <button onclick="sendTick()">Send</button>
   </div>
-  <div id="out" class="card">Ready.</div>
+  <div class="card"><label><input type="checkbox" id="tts" checked> Voice Output (TTS)</label></div>
+  <div id="reply" class="card">Auren standing by.</div>
+  <div id="out" class="card">Telemetry ready.</div>
 <script>
 async function pollStatus(){
   try{
@@ -38,16 +42,32 @@ async function pollStatus(){
       `ONLINE | Roll: ${d.tilt.roll_deg}° Pitch: ${d.tilt.pitch_deg}°`;
   }catch(e){ document.getElementById('status').innerText = 'Bridge offline'; }
 }
+function startMic(){
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if(!SR){ document.getElementById('reply').innerText = 'SpeechRecognition unavailable in WebView.'; return; }
+  const rec = new SR(); rec.lang = 'en-US';
+  document.getElementById('reply').innerText = 'Listening...';
+  rec.onresult = (e) => {
+    document.getElementById('cmd').value = e.results.item(0).item(0).transcript;
+    sendTick();
+  };
+  rec.start();
+}
 async function sendTick(){
   const txt = document.getElementById('cmd').value || 'Status check';
+  const speak = document.getElementById('tts').checked;
   const r = await fetch('/tick',{method:'POST',headers:{'Content-Type':'application/json'},
-    body:JSON.stringify({text:txt,control_error:[0.3,0.3],control_error_dot:[0.0,0.0]})});
+    body:JSON.stringify({text:txt,speak:speak,control_error:[0.3,0.3],control_error_dot:[0.0,0.0]})});
   const d = await r.json();
   const orb = document.getElementById('orb');
   if(d.estop_engaged){ orb.classList.add('estop'); } else { orb.classList.remove('estop'); }
   orb.style.transform = `scale(${1 + Math.min(0.25, d.utility_score * 0.2)})`;
+  document.getElementById('reply').innerText = d.reply || 'Done.';
+  if(speak && !d.tts_spoken && 'speechSynthesis' in window){
+    window.speechSynthesis.speak(new SpeechSynthesisUtterance(d.reply));
+  }
   document.getElementById('out').innerText =
-    `Action: ${d.selected_action}\\nUtility: ${d.utility_score} | E-Stop: ${d.estop_engaged}\\nMemories: ${(d.top_memories||[]).join(', ')}`;
+    `Action: ${d.selected_action} | Utility: ${d.utility_score} | E-Stop: ${d.estop_engaged}`;
 }
 setInterval(pollStatus, 2000); pollStatus();
 </script>
@@ -99,7 +119,7 @@ if __name__ == "__main__":
     parser.add_argument("--port", type=int, default=8765)
     args = parser.parse_args()
 
-    rt = AurenRuntime(enable_voice=False, enable_vision=False, use_live_sensors=True)
+    rt = AurenRuntime(enable_voice=True, enable_vision=False, use_live_sensors=True)
     srv = create_server(rt, host=args.host, port=args.port)
     print(f"Auren Overlay Bridge listening on http://{args.host}:{args.port}")
     srv.serve_forever()
