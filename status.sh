@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 echo "================================================="
-echo "  AUREN v5.0.0 — TERMUX REPOSITORY DIAGNOSTICS   "
+echo "  AUREN v5.2.0 — TERMUX REPOSITORY DIAGNOSTICS   "
 echo "================================================="
 echo "[1] Branch & Remote Sync:"
 git fetch origin --quiet 2>/dev/null || true
