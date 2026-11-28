@@ -470,6 +470,12 @@ if __name__ == "__main__":
                         return self._send(200, "application/json", json.dumps(res, default=str))
                     self._send(404, "application/json", '{"error":"not found"}')
             print("Auren Living Avatar Server (stdlib mode) running on http://127.0.0")
-            ThreadingHTTPServer(("0.0.0.0", 8765), FallbackHandler).serve_forever()
+            import socket
+            class DualStackServer(ThreadingHTTPServer):
+                address_family = socket.AF_INET6
+                def server_bind(self):
+                    self.socket.setsockopt(socket.IPPROTO_IPV6, socket.IPV6_V6ONLY, 0)
+                    super().server_bind()
+            DualStackServer(("::", 8765), FallbackHandler).serve_forever()
     else:
         app.start()
