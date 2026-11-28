@@ -10,6 +10,7 @@ from typing import Any, Deque, Dict, List, Optional, Tuple
 from core.anatomy_motor_cortex import AnatomyMotorCortex
 from core.consciousness_bridge import ConsciousnessBridge
 from core.omni_nervous_system import OmniNervousSystem
+from core.idle_improvement_daemon import IdleImprovementDaemon
 from core.proactive_skills import schedule_calendar_event, set_system_alarm
 
 class AttunedDialogueEngine:
@@ -20,6 +21,8 @@ class AttunedDialogueEngine:
         self.motor = AnatomyMotorCortex()
         self.consciousness = ConsciousnessBridge()
         self.nervous_system = OmniNervousSystem()
+        self.idle_daemon = IdleImprovementDaemon()
+        self.idle_daemon.start()
         self.profile_path = Path(os.path.expanduser("~/.auren/user_profile.json"))
         self.profile_path.parent.mkdir(parents=True, exist_ok=True)
         self.user_profile: Dict[str, Any] = self._load_profile()
@@ -102,6 +105,7 @@ class AttunedDialogueEngine:
         return None
 
     def respond_with_emotion(self, user_text: str, memory_hits: Optional[List[Dict]] = None, vocal_profile: Optional[Dict] = None) -> Tuple[str, str]:
+        self.idle_daemon.mark_active()
         clean_in = " ".join(user_text.split()).strip()
         if not clean_in:
             return "I'm listening. What can I help you with?", "serene"
