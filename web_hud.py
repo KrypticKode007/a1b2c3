@@ -1,5 +1,9 @@
-import asyncio, json, os, sys, threading
+import asyncio, base64, json, os, sys, threading
+from pathlib import Path
 from typing import Any
+from core.document_parser import parse_document
+from core.license_manager import LicenseManager
+
 try:
     from fastapi import FastAPI, Request, WebSocket
     from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
@@ -8,16 +12,24 @@ try:
 except ImportError:
     HUD_AVAILABLE = False
 
-HTML_PAGE = """<!doctype html><html><head><meta charset="utf-8"><title>Auren v5.0 HUD</title>
-<style>body{background:#121316;color:#e8eaed;font-family:-apple-system,sans-serif;margin:24px}.grid{display:grid;grid-template-columns:260px 1fr 1fr;gap:20px}.card{background:#1c1e24;padding:16px;border-radius:12px;border:1px solid #2e323c}.full{grid-column:1/4}h1{color:#f5b942;margin-top:0}h3{margin-top:0;color:#8ab4f8}pre{white-space:pre-wrap;font-size:12px;color:#9ee7ff;margin:0}img{width:100%;border-radius:10px;border:1px solid #f5b942}.pill{display:inline-block;padding:3px 9px;border-radius:999px;font-size:12px;font-weight:600;background:#2e323c}.active{background:#137333;color:#ceead6}.bar{display:flex;gap:10px;margin-bottom:12px}input{flex:1;padding:10px;border-radius:8px;border:1px solid #3c4043;background:#121316;color:#fff}button{padding:10px 14px;border-radius:8px;border:none;font-weight:600;cursor:pointer;background:#8ab4f8;color:#121316}button.sec{background:#3c4043;color:#e8eaed}</style></head><body>
-<h1>AUREN v5.0 // FRONTIER COGNITIVE &amp; MACOS HUD</h1>
+VAULT_DIR = Path(os.path.expanduser("~/.auren/vault"))
+
+HTML_PAGE = """<!doctype html><html><head><meta charset="utf-8"><title>Auren v5.3 Workstation HUD</title>
+<style>body{background:#121316;color:#e8eaed;font-family:-apple-system,sans-serif;margin:24px}.grid{display:grid;grid-template-columns:260px 1fr 1fr;gap:20px}.card{background:#1c1e24;padding:16px;border-radius:12px;border:1px solid #2e323c}.full{grid-column:1/4}.top{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}h1{color:#f5b942;margin:0}h3{margin-top:0;color:#8ab4f8}pre{white-space:pre-wrap;font-size:12px;color:#9ee7ff;margin:0}img{width:100%;border-radius:10px;border:1px solid #f5b942}.pill{display:inline-block;padding:3px 9px;border-radius:999px;font-size:12px;font-weight:600;background:#2e323c}.active{background:#137333;color:#ceead6}.pro{background:#f5b942;color:#121316}.bar{display:flex;gap:10px;margin-bottom:12px}input,select{padding:10px;border-radius:8px;border:1px solid #3c4043;background:#121316;color:#fff}input.grow{flex:1}button{padding:10px 14px;border-radius:8px;border:none;font-weight:600;cursor:pointer;background:#8ab4f8;color:#121316}button.sec{background:#3c4043;color:#e8eaed}.drop{border:2px dashed #3c4043;border-radius:10px;padding:16px;text-align:center;color:#9aa0a6;cursor:pointer;margin-bottom:10px}.drop.over{border-color:#f5b942;color:#f5b942}</style></head><body>
+<div class="top"><h1>AUREN v5.3 // WORKSTATION HUD</h1><span id="tier-badge" class="pill">COMMUNITY EDITION</span></div>
 <div class="grid">
-<div class="card full"><h3>Interactive Command Console</h3><div class="bar"><input id="cmd" type="text" placeholder="Enter memory query or prompt..." /><button class="sec" onclick="sendAction('recall')">ACT-R Recall</button><button class="sec" onclick="sendAction('ask')">Ask</button><button onclick="sendAction('stream')">Stream Voice</button></div><pre id="out">Ready.</pre></div>
+<div class="card full"><h3>Interactive Command Console</h3><div class="bar"><input id="cmd" class="grow" type="text" placeholder="Enter memory query, document question, or prompt..." /><button class="sec" onclick="sendAction('recall')">ACT-R Recall</button><button class="sec" onclick="sendAction('ask')">Ask</button><button onclick="sendAction('stream')">Stream Voice</button></div><pre id="out">Ready.</pre></div>
+<div class="card full"><h3>Offline Document Vault (PDF, DOCX, CSV, MD)</h3><div id="dropzone" class="drop" onclick="document.getElementById('fileInput').click()">Drag &amp; drop a PDF, Word doc, or CSV spreadsheet here—or click to browse</div><input id="fileInput" type="file" accept=".pdf,.docx,.csv,.txt,.md,.py,.json" style="display:none" onchange="uploadFiles(this.files)" /><pre id="doc-out">100% local indexing into ACT-R memory with page/row citations.</pre></div>
 <div class="card"><img src="/avatar" alt="Auren Avatar"><p><b>Link:</b> <span id="st">Connecting...</span></p><p><b>VAD Mic:</b> <span id="vad" class="pill">OFF</span></p><p><b>Speech:</b> <span id="sp" class="pill">SILENT</span></p><p><b>TTS Stream:</b> <span id="tts" class="pill">IDLE</span></p><p><b>Embeddings:</b> <span id="emb">-</span></p><p><b>Avg Latency:</b> <span id="lat">0.0 ms</span></p></div>
 <div class="card"><h3>Top ACT-R Ranked Memories</h3><pre id="actr">Waiting...</pre></div>
-<div class="card"><h3>Core Engineering Telemetry</h3><pre id="tel">Waiting...</pre></div>
+<div class="card"><h3>Core Engineering Telemetry &amp; License</h3><pre id="tel">Waiting...</pre><hr style="border-color:#2e323c;margin:12px 0"><div class="bar"><select id="prov"><option value="gumroad">Gumroad</option><option value="lemonsqueezy">Lemon Squeezy</option></select><input id="lkey" class="grow" type="text" placeholder="License Key..." /><button onclick="activateLicense()">Activate</button></div><pre id="lic-out"></pre></div>
 </div><script>
+async function refreshLicense(){const r=await fetch("/api/license");const d=await r.json();const b=document.getElementById("tier-badge");b.textContent=(d.tier||"community").toUpperCase()+" EDITION";b.className="pill"+(d.active?" pro":"")}
+async function activateLicense(){const key=document.getElementById("lkey").value.trim();const provider=document.getElementById("prov").value;if(!key)return;document.getElementById("lic-out").textContent="Verifying license...";const r=await fetch("/api/license/activate",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({license_key:key,provider})});document.getElementById("lic-out").textContent=JSON.stringify(await r.json(),null,2);refreshLicense()}
+async function uploadFiles(files){if(!files||!files.length)return;const docOut=document.getElementById("doc-out");for(const f of files){docOut.textContent="Indexing "+f.name+" locally...";const buf=await f.arrayBuffer();let bin="";const bytes=new Uint8Array(buf);for(let i=0;i<bytes.length;i++)bin+=String.fromCharCode(bytes[i]);const r=await fetch("/api/upload-doc",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({filename:f.name,data_b64:btoa(bin)})});docOut.textContent=JSON.stringify(await r.json(),null,2)}}
+const dz=document.getElementById("dropzone");dz.ondragover=(e)=>{e.preventDefault();dz.classList.add("over")};dz.ondragleave=()=>dz.classList.remove("over");dz.ondrop=(e)=>{e.preventDefault();dz.classList.remove("over");uploadFiles(e.dataTransfer.files)};
 async function sendAction(action){const text=document.getElementById("cmd").value.trim();if(!text)return;document.getElementById("out").textContent="Running "+action+"...";const res=await fetch("/api/action",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action,text})});document.getElementById("out").textContent=JSON.stringify(await res.json(),null,2)}
+refreshLicense();
 const ws=new WebSocket("ws://"+location.host+"/ws");ws.onopen=()=>document.getElementById("st").textContent="LIVE STREAMING";
 ws.onmessage=(e)=>{const d=JSON.parse(e.data),v5=d.v5_cognitive||{};const v=document.getElementById("vad");v.textContent=v5.vad_running?("ON ("+v5.vad_backend+")"):"OFF";v.className="pill"+(v5.vad_running?" active":"");const s=document.getElementById("sp");s.textContent=v5.speech_detected?"DETECTED":"SILENT";s.className="pill"+(v5.speech_detected?" active":"");const t=document.getElementById("tts");t.textContent=v5.tts_speaking?"SPEAKING":"IDLE";t.className="pill"+(v5.tts_speaking?" active":"");document.getElementById("emb").textContent=v5.embed_mode||"-";document.getElementById("lat").textContent=(v5.avg_turn_latency_ms||0)+" ms ("+(v5.turns_logged||0)+" turns)";document.getElementById("actr").textContent=JSON.stringify(v5.top_actr_memories||[],null,2);document.getElementById("tel").textContent=JSON.stringify(d.telemetry||{},null,2)};
 </script></body></html>"""
@@ -25,16 +37,55 @@ ws.onmessage=(e)=>{const d=JSON.parse(e.data),v5=d.v5_cognitive||{};const v=docu
 def _build_payload(sys_obj: Any) -> dict:
     return {"v5_cognitive": sys_obj.get_v5_hud_snapshot() if hasattr(sys_obj, "get_v5_hud_snapshot") else {}, "telemetry": sys_obj.get_engineering_telemetry() if hasattr(sys_obj, "get_engineering_telemetry") else {}}
 
+def _ingest_chunk(auren_system: Any, content: str) -> None:
+    clean = " ".join(content.split())
+    if hasattr(auren_system, "store_actr_memory"):
+        auren_system.store_actr_memory(clean)
+    elif hasattr(auren_system, "memory_ranker") and hasattr(auren_system.memory_ranker, "add_memory"):
+        auren_system.memory_ranker.add_memory(clean)
+
 def create_hud_app(auren_system: Any):
-    app = FastAPI(title="Auren v5.0 HUD")
+    app = FastAPI(title="Auren v5.3 Workstation HUD")
+    license_mgr = LicenseManager()
+
     @app.get("/")
     def index(): return HTMLResponse(HTML_PAGE)
+
     @app.get("/avatar")
     def avatar():
         p = auren_system.avatar.ensure_avatar_asset()
         return FileResponse(p) if os.path.exists(p) else HTMLResponse("No avatar", status_code=404)
+
     @app.get("/api/telemetry")
     def telemetry(): return _build_payload(auren_system)
+
+    @app.get("/api/license")
+    def license_status(): return license_mgr.get_status()
+
+    @app.post("/api/license/activate")
+    async def license_activate(req: Request):
+        b = await req.json()
+        res = license_mgr.activate_key(
+            license_key=str(b.get("license_key", "")),
+            provider=str(b.get("provider", "gumroad")),
+        )
+        return JSONResponse(res, status_code=200 if res.get("ok") else 400)
+
+    @app.post("/api/upload-doc")
+    async def upload_doc(req: Request):
+        b = await req.json()
+        fname = os.path.basename(str(b.get("filename", "")).strip())
+        data_b64 = str(b.get("data_b64", ""))
+        if not fname or not data_b64:
+            return JSONResponse({"ok": False, "error": "Missing file data"}, status_code=400)
+        VAULT_DIR.mkdir(parents=True, exist_ok=True)
+        dest = VAULT_DIR / fname
+        dest.write_bytes(base64.b64decode(data_b64))
+        chunks = parse_document(str(dest), chunk_size=800, overlap=120)[:12]
+        for ch in chunks:
+            _ingest_chunk(auren_system, ch["content"])
+        return {"ok": True, "file": fname, "chunks_indexed": len(chunks), "vault_path": str(dest)}
+
     @app.post("/api/action")
     async def run_action(req: Request):
         b = await req.json(); act = b.get("action", "ask"); txt = str(b.get("text", "")).strip()
@@ -44,6 +95,7 @@ def create_hud_app(auren_system: Any):
             threading.Thread(target=lambda: asyncio.run(auren_system.barge_in_voice.speak_with_barge_in(txt)), daemon=True).start()
             return {"action": "stream", "status": "dispatched", "prompt": txt}
         return {"action": "ask", "reply": auren_system._respond(txt)}
+
     @app.websocket("/ws")
     async def ws_stream(ws: WebSocket):
         await ws.accept()
@@ -56,7 +108,7 @@ def create_hud_app(auren_system: Any):
 
 def launch_hud_background(auren_system: Any, port: int = 8765) -> str:
     if sys.platform != "darwin": return "Web HUD server runs on macOS."
-    if not HUD_AVAILABLE: return "Install fastapi and uvicorn on macOS."
+    if not HUD_AVAILABLE: return "Install fastapi and uvicorn to launch Web HUD."
     app = create_hud_app(auren_system)
     threading.Thread(target=lambda: uvicorn.run(app, host="127.0.0.1", port=port, log_level="error"), daemon=True).start()
-    return f"http://127.0.0.1:{port}"
+    return f"Web HUD running at http://127.0.0.1:{port}"
