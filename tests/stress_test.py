@@ -1,3 +1,5 @@
+import os, sys
+sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
 import os, random, tempfile, threading, time, unittest
 from core.event_bus import EventBus
 from core.memory_engine import SemanticMemoryEngine

@@ -196,7 +196,7 @@ class UnifiedAurenSystem:
         if lc == "qualia":
             print(json.dumps(self.tools.invoke("qualia_state"), indent=2)); return True
         if lc.startswith("scrub"):
-            p = c.split(); print(json.dumps(self.tools.invoke("chronos_scrub", year=int(p)), indent=2)) if len(p)==2 and p.isdigit() else print("Usage: scrub <1-100>"); return True
+            p = c.split(); print(json.dumps(self.tools.invoke("chronos_scrub", year=int(p.__getitem__(1))), indent=2)) if len(p)==2 and p.__getitem__(1).isdigit() else print("Usage: scrub <1-100>"); return True
         if lc == "self-scan":
             print(json.dumps(self.tools.invoke("self_audit"), indent=2, default=str)); return True
         if lc == "vision":
