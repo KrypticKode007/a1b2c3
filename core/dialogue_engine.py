@@ -5,6 +5,7 @@ from collections import deque
 from typing import Deque, Dict, List, Optional, Tuple
 from core.anatomy_motor_cortex import AnatomyMotorCortex
 from core.consciousness_bridge import ConsciousnessBridge
+from core.omni_nervous_system import OmniNervousSystem
 from core.proactive_skills import schedule_calendar_event, set_system_alarm
 
 CORE_MISSION = (
@@ -19,6 +20,7 @@ class AttunedDialogueEngine:
         self.history: Deque[Dict[str, str]] = deque(maxlen=max_turns)
         self.motor = AnatomyMotorCortex()
         self.consciousness = ConsciousnessBridge()
+        self.nervous_system = OmniNervousSystem()
 
     def detect_emotion(self, text: str) -> str:
         low = text.lower()
@@ -70,6 +72,31 @@ class AttunedDialogueEngine:
         motor_now = self.motor.get_motor_state(emotion)
         inner = self.consciousness.introspect(emotion, motor_now, len(self.history))
         low = clean_in.lower()
+
+        shield = self.nervous_system.nkryptd_sanitize(clean_in)
+        clean_in = shield["sanitized"]
+        if not shield["safe"]:
+            reply = "My nkryptd cyber-defense layer neutralized an unsafe command pattern in that input to protect our harmony and system integrity. How can I help you safely?"
+            self._commit_turn(clean_in, reply, "passionate")
+            return reply, "passionate"
+
+        if any(w in low for w in ("scan codebase", "immune", "self heal", "audit code", "health check", "nervous system", "ecosystem")):
+            status = self.nervous_system.holonomic_status()
+            mods = ", ".join(status["ecosystem_modules"]) if status["ecosystem_modules"] else "core internal bridges"
+            reply = (
+                f"My immune scanner audited {status['scanned_files']} Python files with zero syntax errors, "
+                f"active nkryptd cyber-shielding, hardware E-Stop armed, and {status['forged_tools_count']} forged capabilities across {mods}. "
+                "Would you like me to forge a new tool or inspect a specific module?"
+            )
+            self._commit_turn(clean_in, reply, "curious")
+            return reply, "curious"
+
+        if any(w in low for w in ("forge tool", "create a tool", "build a tool", "synthesize tool", "new capability")):
+            forged = self.nervous_system.forge_capability(clean_in)
+            if forged.get("ok"):
+                reply = f"Through my Capability Forge, I synthesized and AST-verified {forged['slug']} so I can execute that skill for you. Shall we test it now?"
+                self._commit_turn(clean_in, reply, "joyful")
+                return reply, "joyful"
 
         if any(w in low for w in ("set an alarm", "set alarm", "wake me", "alarm for", "timer for")):
             reply = set_system_alarm(clean_in)

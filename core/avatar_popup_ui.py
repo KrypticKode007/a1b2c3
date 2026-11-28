@@ -290,7 +290,9 @@ if(gl){
     }
     vec2 eL=(uv-vec2(0.378,0.422))*vec2(1.0,1.6);
     vec2 eR=(uv-vec2(0.622,0.422))*vec2(1.0,1.6);
-    float eyeGlow=(exp(-dot(eL,eL)*220.0)+exp(-dot(eR,eR)*220.0))*uEnergy*0.50;
+    vec2 eThird=(uv-vec2(0.500,0.328))*vec2(1.4,1.4);
+    float thirdEyeGlow=exp(-dot(eThird,eThird)*320.0)*(0.25+uEnergy*0.85);
+    float eyeGlow=(exp(-dot(eL,eL)*220.0)+exp(-dot(eR,eR)*220.0))*uEnergy*0.50 + thirdEyeGlow;
     col.rgb+=vec3(1.0,0.82,0.25)*eyeGlow;
     if(uBlink>0.01){
       float lidH=0.032*uBlink;
