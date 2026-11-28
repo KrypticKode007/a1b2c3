@@ -47,3 +47,30 @@ class AudioSensoryEngine:
             return rec.recognize_whisper(audio, model="base")
         except Exception:
             return rec.recognize_google(audio)
+
+    def start_wake_word(self, on_trigger, wake_phrase: str = "hey auren") -> str:
+        if sys.platform != "darwin":
+            return "Wake-word daemon runs on macOS."
+        if not SR_AVAILABLE:
+            return "Install SpeechRecognition and pyaudio on macOS."
+        if getattr(self, "_wake_running", False):
+            return "Wake-word daemon already active."
+        import threading
+        self._wake_running = True
+        def _loop():
+            rec = sr.Recognizer()
+            while getattr(self, "_wake_running", False):
+                try:
+                    with sr.Microphone() as src:
+                        audio = rec.listen(src, timeout=3, phrase_time_limit=6)
+                    heard = rec.recognize_google(audio).lower()
+                    if wake_phrase in heard:
+                        cmd = heard.split(wake_phrase, 1).pop().strip()
+                        on_trigger(cmd)
+                except Exception:
+                    pass
+        threading.Thread(target=_loop, name="AurenWakeWordDaemon", daemon=True).start()
+        return f"Listening for wake phrase: {wake_phrase}"
+
+    def stop_wake_word(self):
+        self._wake_running = False

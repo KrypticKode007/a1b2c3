@@ -23,3 +23,9 @@ class TelemetryDB:
         total = cur.execute("SELECT COUNT(*) FROM events").fetchone()[0]
         by_cat = dict(cur.execute("SELECT category, COUNT(*) FROM events GROUP BY category").fetchall())
         return {"db_file": self.db_path, "total_events": total, "by_category": by_cat}
+
+    def close(self):
+        try:
+            self.conn.close()
+        except Exception:
+            pass

@@ -41,3 +41,9 @@ class SemanticMemoryEngine:
             scored.append((round(sim, 4), kind, content))
         scored.sort(key=lambda x: x, reverse=True)
         return scored[:top_k]
+
+    def close(self):
+        try:
+            self.conn.close()
+        except Exception:
+            pass
