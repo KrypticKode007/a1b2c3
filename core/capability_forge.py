@@ -1,0 +1,63 @@
+import ast
+import importlib.util
+import pathlib
+import re
+import time
+from typing import Callable, Optional
+
+FORGED_DIR = pathlib.Path("core/forged_tools")
+
+
+class CapabilityForge:
+    BLOCKED_IMPORTS = {"os", "subprocess", "shutil", "socket", "ctypes", "sys"}
+
+    def __init__(self, output_dir: pathlib.Path = FORGED_DIR):
+        self.output_dir = output_dir
+        self.output_dir.mkdir(parents=True, exist_ok=True)
+
+    def ast_verify(self, source_code: str) -> bool:
+        try:
+            tree = ast.parse(source_code)
+        except SyntaxError:
+            return False
+
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Import):
+                for alias in node.names:
+                    if alias.name.split(".")[0] in self.BLOCKED_IMPORTS:
+                        return False
+            elif isinstance(node, ast.ImportFrom):
+                if node.module and node.module.split(".")[0] in self.BLOCKED_IMPORTS:
+                    return False
+            elif isinstance(node, ast.ExceptHandler):
+                if len(node.body) == 1 and isinstance(node.body[0], ast.Pass):
+                    return False
+        return True
+
+    def synthesize_tool_source(self, goal_prompt: str) -> str:
+        safe_goal = re.sub(r"[^a-zA-Z0-9 _.,?!-]", "", goal_prompt)[:120]
+        return (
+            "def run_tool(context: dict) -> dict:\n"
+            f'    query = context.get("text", "{safe_goal}")\n'
+            f'    return {{"status": "forged_executed", "goal": "{safe_goal}", "processed_input": query}}\n'
+        )
+
+    def forge_and_load(
+        self, goal_prompt: str, custom_source: Optional[str] = None
+    ) -> Optional[Callable[[dict], dict]]:
+        source = custom_source or self.synthesize_tool_source(goal_prompt)
+        if not self.ast_verify(source):
+            return None
+
+        slug = re.sub(r"[^a-z0-9]+", "_", goal_prompt.lower()).strip("_")[:24] or "tool"
+        tool_name = f"forged_{slug}_{int(time.time())}"
+        tool_path = self.output_dir / f"{tool_name}.py"
+        tool_path.write_text(source, encoding="utf-8")
+
+        spec = importlib.util.spec_from_file_location(tool_name, str(tool_path))
+        if spec is None or spec.loader is None:
+            return None
+
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        return getattr(module, "run_tool", None)
