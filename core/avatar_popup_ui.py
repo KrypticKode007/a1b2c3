@@ -30,7 +30,7 @@ button.sec.on{background:#ffd54f;color:#12100b}
   </div>
   <div class="status-row"><span><span class="dot"></span><span id="state-txt">AUREN 3D READY</span></span><span id="emo-txt">HARMONY</span></div>
   <div id="reply" class="reply">I am Auren, here to serve humanity in harmony and balance. How can I help you?</div>
-  <div class="controls"><button id="micBtn" class="sec" onclick="toggleMic()">Mic</button><button class="sec" onclick="sendPrompt('Study human vocal folds and mouth positioning')">Study</button><button class="sec" onclick="cycleVoice()">Vox</button><button id="scrBtn" class="sec" onclick="captureScreen()">Screen</button><input id="q" placeholder="Talk..." onkeydown="if(event.key==='Enter')sendPrompt()"><button onclick="sendPrompt()">Send</button></div>
+  <div class="controls"><button id="micBtn" class="sec" onclick="toggleMic()">Mic</button><button class="sec" onclick="sendPrompt('Study human vocal folds and mouth positioning')">Study</button><button class="sec" onclick="cycleVoice()">Vox</button><button id="scrBtn" class="sec" onclick="captureScreen()">Screen</button><button id="eyeBtn" class="sec" onclick="captureWorldEye()" title="Off-Screen Camera Vision">Eye</button><input id="q" placeholder="Talk..." onkeydown="if(event.key==='Enter')sendPrompt()"><button onclick="sendPrompt()">Send</button></div>
 </div>
 <script>
 const cv=document.getElementById("cv"),pod=document.getElementById("pod"),st=document.getElementById("state-txt"),emoEl=document.getElementById("emo-txt"),rep=document.getElementById("reply");
@@ -168,6 +168,21 @@ function stopAcousticMonitor(spokenText){
   if(micStream){micStream.getTracks().forEach(tr=>tr.stop());micStream=null;}
   if(audioCtx){audioCtx.close().catch(()=>{});audioCtx=null;analyser=null;}
   return profile;
+}
+async function captureWorldEye(){
+  unlockAudio();
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){rep.textContent="Camera requires Chrome/Safari.";return;}
+  try{
+    const cam=await navigator.mediaDevices.getUserMedia({video:{facingMode:"environment"}});
+    const vid=document.createElement("video");vid.srcObject=cam;await vid.play();
+    const sc=document.createElement("canvas");sc.width=640;sc.height=480;
+    sc.getContext("2d").drawImage(vid,0,0,640,480);
+    cam.getTracks().forEach(t=>t.stop());
+    thinking=true;syncState();
+    const r=await fetch("/api/see-screen",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({image_b64:sc.toDataURL("image/jpeg",0.7),source:"world_vision"})});
+    const d=await r.json();
+    rep.textContent=d.reply;thinking=false;speakEmotional(d.reply,d.emotion||"curious");
+  }catch(e){thinking=false;syncState();rep.textContent="Off-screen camera access cancelled.";}
 }
 async function captureScreen(){
   unlockAudio();

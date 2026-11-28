@@ -485,7 +485,8 @@ if __name__ == "__main__":
                         if self.path == "/api/see-screen":
                             img_b64 = str(body.get("image_b64", "")).split(",")[-1]
                             prompt = str(body.get("prompt", "")).strip()
-                            reply_txt, emo = app._dialogue_engine.analyze_screen(img_b64, prompt)
+                            src_kind = str(body.get("source", "screen_vision"))
+                            reply_txt, emo = app._dialogue_engine.analyze_screen(img_b64, prompt, source=src_kind)
                             return self._send(200, "application/json", json.dumps({"ok": True, "reply": reply_txt, "emotion": emo}))
                         if self.path == "/api/action":
                             txt = str(body.get("text", "")).strip()
