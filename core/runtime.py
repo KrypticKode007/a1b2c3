@@ -5,6 +5,7 @@ from typing import Any, Dict, List
 
 from core.capability_forge import CapabilityForge
 from core.omni_nervous_system import OmniNervousSystem
+from core.semantic_memory import enrich_memories_with_semantics
 from core.termux_sensor_bridge import read_device_tilt
 
 LEDGER_PATH = pathlib.Path.home() / ".auren" / "temporal_ledger.json"
@@ -54,7 +55,9 @@ class AurenRuntime:
                 return src
             return ""
 
-        state = self.nervous_system.tick(obs, actions, self.memories, jit_forge_callback=jit_cb)
+        ranked_input_memories = enrich_memories_with_semantics(text, self.memories)
+        state = self.nervous_system.tick(obs, actions, ranked_input_memories, jit_forge_callback=jit_cb)
+
         if text and not state.estop_engaged:
             self.memories.append({"text": text, "timestamps": [time.time()], "associative_weights": [0.35]})
             save_temporal_ledger(self.memories)
@@ -67,5 +70,6 @@ class AurenRuntime:
             "roll_deg": obs.get("roll_deg", 0.0),
             "pitch_deg": obs.get("pitch_deg", 0.0),
             "actuator_command": state.actuator_command,
+            "top_memories": [m.get("text", "") for m in state.active_memories],
             "forged_tool_output": forged["fn"]({"text": text}) if forged["fn"] else None,
         }
