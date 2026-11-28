@@ -6,3 +6,4 @@ __pycache__/
 auren_memory_log.json
 __pycache__/
 *.db
+mlx_data/

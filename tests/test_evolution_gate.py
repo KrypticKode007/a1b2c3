@@ -110,3 +110,36 @@ def test_hands_free_and_vision_episode_bridge(tmp_path):
 
     app.actr_memory.conn.close()
     app.shutdown()
+
+def test_macbook_neo_compound_ai_upgrades(tmp_path):
+    """Verifies code sandbox verification, workspace indexing, 8GB routing, and MLX JSONL export."""
+    from core.code_verifier import SelfVerifyingCodeRunner
+    from core.workspace_indexer import LocalWorkspaceIndexer
+    from core.specialist_router import SpecialistModelRouter
+    from core.mlx_trainer import MLXAdapterExporter
+
+    # 1. Code verifier catches success & errors
+    verifier = SelfVerifyingCodeRunner(timeout_sec=3.0)
+    ok_res = verifier.run_and_verify("print(6 * 7)")
+    bad_res = verifier.run_and_verify("raise ValueError('boom')")
+    assert ok_res["verified"] is True and ok_res["stdout"] == "42"
+    assert bad_res["verified"] is False and "ValueError" in bad_res["stderr"]
+
+    # 2. Local workspace indexer
+    sample_file = tmp_path / "notes.md"
+    sample_file.write_text("MacBook Neo A18 Pro runs 4-bit models smoothly.", encoding="utf-8")
+    stored, triples = [], []
+    indexer = LocalWorkspaceIndexer(stored.append, lambda s, p, o: triples.append((s, p, o)))
+    idx_res = indexer.index_directory(str(tmp_path))
+    assert idx_res["ok"] is True and idx_res["files_indexed"] == 1
+    assert len(stored) == 1 and len(triples) == 1
+
+    # 3. 8GB Specialist router
+    router = SpecialistModelRouter()
+    assert router.route("Hello Auren")["route"] == "fast_sensory"
+    assert router.route("Write a python function to calculate primes")["route"] == "logic_specialist"
+
+    # 4. MLX JSONL exporter
+    exporter = MLXAdapterExporter(actr_db_path=str(tmp_path / "missing.db"), out_dir=str(tmp_path / "mlx"))
+    exp_res = exporter.export_jsonl()
+    assert exp_res["ok"] is True and exp_res["train_examples"] >= 1

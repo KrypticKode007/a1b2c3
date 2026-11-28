@@ -14,3 +14,9 @@
 - Temporal & observer inspection: `qualia`, `scrub <1-100>`, `self-scan`, `scan-me`, `vision-window`, `hud`, `formula`
 - Hands-free continuous conversation loop: `hands-free`, `hands-free-off`
 - Vision-to-ACT-R episodic memory bridge: `vision-memory`
+
+## MacBook Neo 8GB Compound AI & Self-Verification
+- Isolated Python test-time verifier: `verify <python_code>` (or tool `verify_python`)
+- Local workspace file indexer: `index-dir <path>` (or tool `index_workspace`)
+- 8GB specialist model router: `route <prompt>` (`llama3.2:1b` fast vs `qwen2.5-coder:3b` logic)
+- Apple Silicon MLX 4-bit QLoRA exporter: `export-lora`

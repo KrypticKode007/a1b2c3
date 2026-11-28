@@ -36,6 +36,10 @@ import hashlib
 import numpy as np
 from core.audio_pipeline import StreamingVoicePipeline
 from core.memory_ranker import CognitiveMemoryStore
+from core.code_verifier import SelfVerifyingCodeRunner
+from core.workspace_indexer import LocalWorkspaceIndexer
+from core.specialist_router import SpecialistModelRouter
+from core.mlx_trainer import MLXAdapterExporter
 import formulas
 
 def enforce_macos_runtime():
@@ -76,6 +80,12 @@ class UnifiedAurenSystem:
         self._last_vision_mem_ts = 0.0
         self._last_vision_sig = None
         self._vision_bridge_running = False
+        self.code_verifier = SelfVerifyingCodeRunner(timeout_sec=5.0)
+        self.workspace_indexer = LocalWorkspaceIndexer(self.store_actr_memory, self.graph_rag.ingest_fact)
+        self.router = SpecialistModelRouter(fast_model=os.getenv('FAST_MODEL', 'llama3.2:1b'), logic_model=os.getenv('LOGIC_MODEL', 'qwen2.5-coder:3b'))
+        self.mlx_exporter = MLXAdapterExporter(actr_db_path='auren_actr_memory.db', out_dir='mlx_data')
+        self.tools.register('verify_python', 'Execute and verify Python code in an isolated sandbox', lambda code='': self.code_verifier.run_and_verify(code), {'type': 'object', 'properties': {'code': {'type': 'string'}}})
+        self.tools.register('index_workspace', 'Index local files into ACT-R memory & Graph-RAG', lambda path='.': self.workspace_indexer.index_directory(path), {'type': 'object', 'properties': {'path': {'type': 'string'}}})
         self.last_embed_mode = 'offline_hash'
         self.turn_latencies_ms = []
         self.bus.subscribe("memory.store", lambda evt: self.store_actr_memory(evt.payload.get("text", "")))
@@ -272,7 +282,9 @@ class UnifiedAurenSystem:
                 ctx = " | ".join(filter(None, [" | ".join(str(r) for r in recalled), actr_ctx]))
                 sp = f"You are {self.name} v5.0 on macOS, engineered by KrypticKode007. Context: {ctx}. Vision: {snap}."
                 msgs = list((dict(role="system", content=sp), dict(role="user", content=u)))
-                resp = self.llm_client.chat.completions.create(model=self.llm_model, messages=msgs, tools=self.tools.openai_schemas())
+                route_info = self.router.route(u)
+                active_model = route_info['model'] if 'OLLAMA' in self.llm_provider else self.llm_model
+                resp = self.llm_client.chat.completions.create(model=active_model, messages=msgs, tools=self.tools.openai_schemas())
                 msg = next(iter(resp.choices)).message
                 tcalls = getattr(msg, "tool_calls", None)
                 if tcalls:
@@ -364,6 +376,15 @@ class UnifiedAurenSystem:
             print(json.dumps(asdict(rec), indent=2, default=str)); return True
         if lc.startswith("stream "):
             asyncio.run(self.barge_in_voice.speak_with_barge_in(c[7:])); return True
+        if lc.startswith("verify "):
+            print(json.dumps(self.code_verifier.run_and_verify(c[7:]), indent=2)); return True
+        if lc.startswith("index-dir"):
+            target = c[9:].strip() or "."
+            print(json.dumps(self.workspace_indexer.index_directory(target), indent=2)); return True
+        if lc.startswith("route "):
+            print(json.dumps(self.router.route(c[6:]), indent=2)); return True
+        if lc == "export-lora":
+            print(json.dumps(self.mlx_exporter.export_jsonl(), indent=2)); return True
         if lc == "hands-free":
             print(self.hands_free.start()); return True
         if lc == "hands-free-off":
