@@ -9,3 +9,4 @@ __pycache__/
 mlx_data/
 modules/
 dist/
+*.log
