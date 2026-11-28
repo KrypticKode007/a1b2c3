@@ -10,6 +10,7 @@ from core.ros2_wifi_bridge import broadcast_ros2_udp, format_ros2_twist_envelope
 from core.semantic_memory import enrich_memories_with_semantics
 from core.termux_sensor_bridge import read_device_tilt
 from core.uart_bridge import build_motor_packet, find_serial_port, send_uart_frame
+from core.vision_bridge import run_vision_scan
 from core.voice_and_llm import ask_local_ollama, speak_text
 
 LEDGER_PATH = pathlib.Path.home() / ".auren" / "temporal_ledger.json"
@@ -88,6 +89,9 @@ class AurenRuntime:
 
         if estop_active:
             reply = "Safety interlock engaged. Actuators locked."
+        elif any(k in text.lower() for k in ("look", "camera", "see", "vision snapshot")):
+            vis = run_vision_scan(text or "Describe what you see.")
+            reply = vis["caption"]
         elif skill_out:
             reply = f"[{skill_out.get('tool')}] {skill_out}"
         else:

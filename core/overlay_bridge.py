@@ -33,6 +33,7 @@ HUD_HTML = """<!DOCTYPE html>
   <div class="row">
     <input id="cmd" placeholder="Ask or speak to Auren..." />
     <button onclick="startMic()">Mic</button>
+    <button onclick="scanVision()">Cam</button>
     <button onclick="sendTick()">Send</button>
   </div>
   <div class="card"><label><input type="checkbox" id="tts" checked> Voice Output (TTS)</label></div>
@@ -68,6 +69,7 @@ async function toggleEstop(){
   updateEstopUI(d.manual_estop);
   document.getElementById('robo').innerText = `E-Stop: ${d.manual_estop} | COBS: ${d.uart_packet_hex}`;
 }
+function scanVision(){ document.getElementById('cmd').value = 'Vision snapshot'; sendTick(); }
 function startMic(){
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   if(!SR){ document.getElementById('reply').innerText = 'SpeechRecognition unavailable in WebView.'; return; }

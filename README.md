@@ -60,3 +60,16 @@ git clone https://github.com && cd a1b2c3 && bash install_termux.sh
 * Launches the local WebView HUD & telemetry server on `http://127.0.0.1:8765`.
 * Configures `Termux:Boot` auto-start (`scripts/termux_boot_auren.sh`) and downloads **`auren-overlay-v5.4.0.apk`** directly from the [v5.4.0 GitHub Release](https://github.com).
 * Streams `921600 bps` COBS-framed motor packets (`core/uart_bridge.py`) over USB-OTG (`/dev/ttyUSB*`, `/dev/ttyACM*`) or Bluetooth (`/dev/rfcomm*`) with automatic E-Stop zeroing when device tilt exceeds $35^\circ$.
+
+---
+
+## v5.5.0 Cyber-Physical Capabilities Matrix
+
+| Subsystem | Module | Capability |
+| :--- | :--- | :--- |
+| **Unified Math & Safety Gate** | `formulas.py`, `core/omni_nervous_system.py` | Closed-loop state transition with `-nkryptd` threat filtering & AST immune rollback |
+| **Offline LLM & Voice I/O** | `core/voice_and_llm.py` | Local Ollama (`qwen2.5:1.5b`), WebView Mic STT, and `termux-tts-speak` synthesis |
+| **Multimodal Camera Vision** | `core/vision_bridge.py` | `termux-camera-photo` capture routed to local vision models (`moondream`) |
+| **Semantic & ACT-R Memory** | `core/semantic_memory.py` | Cosine-similarity + recency-decay episodic ledger (`~/.auren/temporal_ledger.json`) |
+| **Robotics UART & ROS 2** | `core/uart_bridge.py`, `core/ros2_wifi_bridge.py` | `921600 bps` COBS framing (`termux-usb`), `35°` tilt E-Stop, and Wi-Fi UDP Twist stream |
+| **Floating Android Overlay** | `android_overlay/`, `core/overlay_bridge.py` | Native overlay APK + live orb HUD with manual E-Stop, Mic, and Cam controls |
