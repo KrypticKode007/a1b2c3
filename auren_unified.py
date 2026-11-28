@@ -459,12 +459,13 @@ if __name__ == "__main__":
                     self.send_header("Content-Length", str(len(raw))); self.send_header("Connection", "close")
                     self.end_headers(); self.wfile.write(raw)
                 def do_GET(self):
-                    if self.path in ("/", "/avatar-popup"): return self._send(200, "text/html", AVATAR_POPUP_HTML)
-                    if self.path == "/avatar":
+                    path_clean = self.path.split("?")[0]
+                    if path_clean in ("/", "/avatar-popup"): return self._send(200, "text/html", AVATAR_POPUP_HTML)
+                    if path_clean == "/avatar":
                         custom_ap = os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets", "auren_avatar.png")
                         ap = custom_ap if os.path.exists(custom_ap) else app.avatar.ensure_avatar_asset()
                         return self._send(200, "image/png", open(ap, "rb").read()) if os.path.exists(ap) else self._send(404, "text/plain", "No avatar")
-                    if self.path == "/api/license": return self._send(200, "application/json", json.dumps(lm.get_status()))
+                    if path_clean == "/api/license": return self._send(200, "application/json", json.dumps(lm.get_status()))
                     self._send(404, "text/plain", "Not found")
                 def do_OPTIONS(self):
                     self._send(200, "text/plain", "OK")
