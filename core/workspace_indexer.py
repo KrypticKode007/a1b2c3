@@ -29,7 +29,7 @@ class LocalWorkspaceIndexer:
                         snippet = " ".join(f.read(max_chars).split())
                     if snippet:
                         self.store_actr(f"File {fname}: {snippet}")
-                        self.ingest_triple(fname, "located_in", os.path.basename(dirpath) or "workspace")
+                        self.ingest_triple(fname, "located_in", os.path.basename(os.path.abspath(dirpath)) or "workspace")
                         indexed += 1
                 except Exception:
                     continue

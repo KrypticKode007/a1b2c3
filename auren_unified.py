@@ -348,7 +348,7 @@ class UnifiedAurenSystem:
         if lc == "tools":
             print(json.dumps(self.tools.catalog(), indent=2)); return True
         if lc.startswith("recall "):
-            print(json.dumps(self.memory.recall(c[7:], top_k=5), indent=2)); return True
+            print(json.dumps({"actr_ranked": self.recall_actr_memory(c[7:], top_k=5), "semantic_base": self.memory.recall(c[7:], top_k=2)}, indent=2)); return True
         if lc == "telemetry":
             print(json.dumps(self.get_engineering_telemetry(), indent=2)); return True
         if lc == "formula":
