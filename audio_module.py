@@ -162,3 +162,55 @@ class SileroVADMonitor:
     def stop(self):
         self.running = False
         self.sensory.speech_detected = False
+
+
+class HandsFreeConversationLoop:
+    """Continuous hands-free loop: VAD speech -> transcribe -> respond -> streaming TTS with barge-in."""
+    def __init__(self, sensory_engine, vad_monitor, barge_in_controller, respond_fn):
+        self.sensory = sensory_engine
+        self.vad = vad_monitor
+        self.barge_in = barge_in_controller
+        self.respond_fn = respond_fn
+        self.running = False
+        self._thread = None
+        self.turns_completed = 0
+
+    def process_utterance(self, transcript: str) -> str:
+        """Processes a single transcribed utterance and returns the generated reply."""
+        text = (transcript or "").strip()
+        if not text or text.startswith("ERROR:"):
+            return ""
+        reply = self.respond_fn(text)
+        self.turns_completed += 1
+        return reply
+
+    def start(self):
+        import asyncio
+        import threading
+        import time
+
+        if self.running:
+            return "Hands-free loop already active."
+        self.running = True
+        self.vad.start_background_mic()
+
+        def _loop():
+            while self.running:
+                if getattr(self.sensory, "speech_detected", False):
+                    heard = self.sensory.listen_once()
+                    reply = self.process_utterance(heard)
+                    if reply:
+                        try:
+                            asyncio.run(self.barge_in.speak_with_barge_in(reply))
+                        except Exception:
+                            pass
+                time.sleep(0.1)
+
+        self._thread = threading.Thread(target=_loop, daemon=True)
+        self._thread.start()
+        return "Hands-free VAD -> Transcribe -> Streaming TTS loop started."
+
+    def stop(self):
+        self.running = False
+        self.vad.stop()
+        return "Hands-free conversation loop stopped."

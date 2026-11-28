@@ -16,7 +16,7 @@ from annual_evolution import AnnualEvolutionEngine
 from chronos_qualia_module import ChronosQualiaEngine
 from memoir_author_module import AutonomousMemoirAuthor
 from vision_module import ContinuousEyesightEngine
-from audio_module import AudioSensoryEngine, StreamingBargeInController, SileroVADMonitor
+from audio_module import AudioSensoryEngine, StreamingBargeInController, SileroVADMonitor, HandsFreeConversationLoop
 from avatar_module import AurenAvatarEngine
 from telemetry_db import TelemetryDB
 from core.event_bus import EventBus
@@ -72,6 +72,10 @@ class UnifiedAurenSystem:
         self.streaming_voice = StreamingVoicePipeline()
         self.barge_in_voice = StreamingBargeInController(self.audio, self.streaming_voice)
         self.vad_monitor = SileroVADMonitor(self.audio)
+        self.hands_free = HandsFreeConversationLoop(self.audio, self.vad_monitor, self.barge_in_voice, self._respond)
+        self._last_vision_mem_ts = 0.0
+        self._last_vision_sig = None
+        self._vision_bridge_running = False
         self.last_embed_mode = 'offline_hash'
         self.turn_latencies_ms = []
         self.bus.subscribe("memory.store", lambda evt: self.store_actr_memory(evt.payload.get("text", "")))
@@ -199,11 +203,43 @@ class UnifiedAurenSystem:
             "tools": self.tools.catalog(), "eyesight": self.eyesight.get_snapshot(), "sqlite": self.db.stats()
         }
 
+    def record_vision_episode(self, snapshot: Dict[str, Any], cooldown_sec: float = 60.0) -> bool:
+        """Logs significant camera state changes into ACT-R memory with cooldown throttling."""
+        now = time.time()
+        faces = int(snapshot.get("face_count", 0))
+        eyes = int(snapshot.get("eyes_detected", 0))
+        sig = (faces, eyes)
+        if sig == self._last_vision_sig and (now - self._last_vision_mem_ts) < cooldown_sec:
+            return False
+        self._last_vision_sig = sig
+        self._last_vision_mem_ts = now
+        summary = f"Visual observation: faces={faces}, eyes={eyes}, status={snapshot.get('status', 'active')}"
+        self.store_actr_memory(summary)
+        self.bus.publish("vision.episode_indexed", "eyesight", {"faces": faces, "eyes": eyes})
+        return True
+
+    def start_vision_memory_bridge(self, interval_sec: float = 5.0, cooldown_sec: float = 60.0):
+        if self._vision_bridge_running:
+            return "Vision-to-ACT-R bridge already running."
+        self._vision_bridge_running = True
+        def _poll():
+            while self._vision_bridge_running:
+                try:
+                    snap = self.eyesight.get_snapshot()
+                    self.record_vision_episode(snap, cooldown_sec=cooldown_sec)
+                except Exception:
+                    pass
+                time.sleep(interval_sec)
+        threading.Thread(target=_poll, daemon=True).start()
+        return "Vision-to-ACT-R episodic bridge started."
+
     def get_v5_hud_snapshot(self) -> Dict[str, Any]:
         avg_ms = round(sum(self.turn_latencies_ms) / len(self.turn_latencies_ms), 2) if self.turn_latencies_ms else 0.0
         top_actr = self.recall_actr_memory("active context", top_k=3)
         return {
             "vad_running": getattr(self.vad_monitor, "running", False),
+            "hands_free_running": getattr(self.hands_free, "running", False),
+            "vision_bridge_running": self._vision_bridge_running,
             "vad_backend": getattr(self.vad_monitor, "backend", "passive"),
             "speech_detected": bool(getattr(self.audio, "speech_detected", False)),
             "tts_speaking": bool(getattr(self.streaming_voice, "is_speaking", False)),
@@ -328,6 +364,12 @@ class UnifiedAurenSystem:
             print(json.dumps(asdict(rec), indent=2, default=str)); return True
         if lc.startswith("stream "):
             asyncio.run(self.barge_in_voice.speak_with_barge_in(c[7:])); return True
+        if lc == "hands-free":
+            print(self.hands_free.start()); return True
+        if lc == "hands-free-off":
+            print(self.hands_free.stop()); return True
+        if lc == "vision-memory":
+            print(self.start_vision_memory_bridge()); return True
         if lc == "vad-on":
             print(self.vad_monitor.start_background_mic()); return True
         if lc == "vad-off":

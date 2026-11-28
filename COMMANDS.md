@@ -12,3 +12,5 @@
 - ACT-R time-decay & semantic recall: `recall <query>` (or tool `actr_recall`)
 - Latency & embedding telemetry: `bench`, `replay`
 - Temporal & observer inspection: `qualia`, `scrub <1-100>`, `self-scan`, `scan-me`, `vision-window`, `hud`, `formula`
+- Hands-free continuous conversation loop: `hands-free`, `hands-free-off`
+- Vision-to-ACT-R episodic memory bridge: `vision-memory`

@@ -80,3 +80,33 @@ def test_unified_embed_and_benchmark_telemetry(tmp_path):
     assert isinstance(reply, str) and len(reply) > 0
     assert len(app.turn_latencies_ms) == 1
     app.shutdown()
+
+def test_hands_free_and_vision_episode_bridge(tmp_path):
+    """Verifies hands-free utterance routing and cooldown-throttled vision ACT-R logging."""
+    from auren_unified import UnifiedAurenSystem
+    from core.memory_ranker import CognitiveMemoryStore
+
+    app = UnifiedAurenSystem(
+        voice_enabled=False,
+        vision_enabled=False,
+        db_path=str(tmp_path / "hf_tel.db"),
+        mem_path=str(tmp_path / "hf_mem.db"),
+    )
+    app.actr_memory.conn.close()
+    app.actr_memory = CognitiveMemoryStore(db_path=str(tmp_path / "hf_actr.db"))
+
+    # 1. Hands-free turn routing
+    out = app.hands_free.process_utterance("Status check")
+    assert isinstance(out, str) and len(out) > 0
+    assert app.hands_free.turns_completed == 1
+
+    # 2. Vision episode logging + cooldown deduplication
+    first = app.record_vision_episode({"face_count": 1, "eyes_detected": 2, "status": "ok"}, cooldown_sec=60.0)
+    duplicate = app.record_vision_episode({"face_count": 1, "eyes_detected": 2, "status": "ok"}, cooldown_sec=60.0)
+    changed = app.record_vision_episode({"face_count": 2, "eyes_detected": 4, "status": "ok"}, cooldown_sec=60.0)
+    assert first is True
+    assert duplicate is False
+    assert changed is True
+
+    app.actr_memory.conn.close()
+    app.shutdown()
