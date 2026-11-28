@@ -60,5 +60,16 @@ class TestAurenArchitecture(unittest.TestCase):
         win = GlobalWorkspaceBroadcast().compete((dict(module="ethics", safety_override=True), dict(module="audio", novelty=1.0)))
         self.assertEqual(win.get("module"), "ethics")
 
+
+    def test_v5_frontier_engines(self):
+        from core.neural_rag import HybridGraphRAGEngine
+        from core.discovery_engine import AutonomousDiscoveryEngine
+        from core.evolution_sandbox import EvolutionaryTuningSandbox
+        from core.silicon_accel import AppleSiliconProfiler
+        rag = HybridGraphRAGEngine()
+        rag.ingest_fact("Auren", "created_by", "KrypticKode007")
+        out = rag.multi_hop_query("KrypticKode007")
+        self.assertTrue(len(out.get("reasoning_paths")) >= 1)
+
 if __name__ == "__main__":
     unittest.main()
