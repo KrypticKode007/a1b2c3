@@ -5,7 +5,7 @@ if [[ "$(uname -s)" != "Darwin" ]]; then
   exit 1
 fi
 REPO_DIR="$(cd "$(dirname "$0")" && pwd)"
-pip3 install --user opencv-python openai SpeechRecognition openai-whisper pyaudio rumps fastapi uvicorn websockets >/dev/null 2>&1 || true
+pip3 install --user opencv-python openai SpeechRecognition openai-whisper pyaudio rumps fastapi uvicorn websockets aiohttp numpy sounddevice torch pytest >/dev/null 2>&1 || true
 APP_DIR="/Applications/Auren.app"
 [ ! -w "/Applications" ] && APP_DIR="$HOME/Applications/Auren.app"
 mkdir -p "$APP_DIR/Contents/MacOS"
