@@ -28,3 +28,31 @@ def test_runtime_live_tilt_triggers_estop(tmp_path: pathlib.Path, monkeypatch):
     res = rt.process_cycle({"text": "Move forward", "control_error": [1.0, 1.0], "control_error_dot": [0.0, 0.0]})
     assert res["estop_engaged"] is True
     assert res["actuator_command"] == [0.0, 0.0]
+
+
+def test_overlay_bridge_endpoints(tmp_path, monkeypatch):
+    import json, threading, urllib.request
+    from core.overlay_bridge import create_server
+
+    monkeypatch.setattr("core.runtime.LEDGER_PATH", tmp_path / "ledger.json")
+    rt = AurenRuntime(enable_voice=False, enable_vision=False, use_live_sensors=False)
+    srv = create_server(rt, host="127.0.0.1", port=0)
+    port = srv.server_address[1]
+    t = threading.Thread(target=srv.serve_forever, daemon=True)
+    t.start()
+
+    try:
+        with urllib.request.urlopen(f"http://127.0.0.1:{port}/status", timeout=2) as r:
+            assert json.loads(r.read().decode())["status"] == "online"
+
+        req = urllib.request.Request(
+            f"http://127.0.0.1:{port}/tick",
+            data=json.dumps({"text": "Overlay ping"}).encode("utf-8"),
+            headers={"Content-Type": "application/json"},
+            method="POST",
+        )
+        with urllib.request.urlopen(req, timeout=2) as r:
+            out = json.loads(r.read().decode())
+            assert out["health_ok"] is True
+    finally:
+        srv.shutdown()
