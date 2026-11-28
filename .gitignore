@@ -1,1 +1,7 @@
 __pycache__/
+
+*.db
+*.db-wal
+*.db-shm
+auren_memory_log.json
+__pycache__/
