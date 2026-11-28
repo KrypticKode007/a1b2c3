@@ -31,6 +31,11 @@ from core.neural_rag import HybridGraphRAGEngine
 from core.discovery_engine import AutonomousDiscoveryEngine
 from core.evolution_sandbox import EvolutionaryTuningSandbox
 from core.silicon_accel import AppleSiliconProfiler
+import asyncio
+import hashlib
+import numpy as np
+from core.audio_pipeline import StreamingVoicePipeline
+from core.memory_ranker import CognitiveMemoryStore
 import formulas
 
 def enforce_macos_runtime():
@@ -63,6 +68,15 @@ class UnifiedAurenSystem:
         if vision_enabled and "--ci" not in sys.argv:
             self.eyesight.start()
         self.audio = AudioSensoryEngine(voice_enabled=voice_enabled)
+        self.actr_memory = CognitiveMemoryStore(db_path="auren_actr_memory.db")
+        self.streaming_voice = StreamingVoicePipeline()
+        self.bus.subscribe("memory.store", lambda evt: self.store_actr_memory(evt.payload.get("text", "")))
+        self.tools.register(
+            "actr_recall",
+            "Retrieve memories ranked by Similarity + Recency Decay + Frequency",
+            lambda query="": self.recall_actr_memory(query, top_k=5),
+            {"type": "object", "properties": {"query": {"type": "string"}}}
+        )
 
         self.replay = SessionReplayEngine(db_path=db_path)
         self.fsm = MerkleStateMachine()
@@ -97,6 +111,33 @@ class UnifiedAurenSystem:
                         self.llm_client = OpenAI(api_key="ollama", base_url="http://localhost:11434/v1"); self.llm_provider = f"OLLAMA ({self.llm_model})"
                 except Exception: pass
         self.bus.publish("system.boot", "orchestrator", {"version": "v5.0", "llm": self.llm_provider})
+
+    def _embed_text(self, text: str, dim: int = 384) -> np.ndarray:
+        seed = int(hashlib.sha256(text.lower().encode()).hexdigest()[:8], 16)
+        vec = np.random.default_rng(seed).standard_normal(dim).astype(np.float32)
+        return vec / (np.linalg.norm(vec) + 1e-8)
+
+    def store_actr_memory(self, text: str):
+        if not text.strip():
+            return
+        vec_bytes = self._embed_text(text).tobytes()
+        self.actr_memory.conn.execute(
+            "INSERT INTO memories (content, embedding, last_accessed_ts, access_count) VALUES (?, ?, ?, ?)",
+            (text, vec_bytes, time.time(), 1)
+        )
+        self.actr_memory.conn.commit()
+
+    def recall_actr_memory(self, query: str, top_k: int = 5):
+        results = self.actr_memory.retrieve_top_k(self._embed_text(query), k=top_k, decay_lambda=0.01)
+        return [{"id": mid, "score": round(score, 4), "content": content} for score, mid, content in results]
+
+    def speak_streaming(self, prompt: str):
+        async def _stream_turn():
+            worker = asyncio.create_task(self.streaming_voice.tts_worker())
+            await self.streaming_voice.stream_llm_to_tts(prompt)
+            await self.streaming_voice.tts_queue.join()
+            worker.cancel()
+        asyncio.run(_stream_turn())
 
     def _seed_semantic_memory(self):
         if not self.memory.recall("genesis planet earth", top_k=1):
