@@ -295,9 +295,9 @@ class AurenAssistant:
     st = self.current_state
     print("\n" + "-" * 68)
     print(f"[{self.name.upper()} | STATE: {st.emotion}]")
-    print(f"  Expression : {st.facial_expression}")
-    print(f"  Posture    : {st.body_language}")
-    print("-" * 68)
+        print(f"  Expression : {st.facial_expression}")
+        print(f"  Posture    : {st.body_language}")
+        print("-" * 68)
 
         # Smooth typewriter text output
         sys.stdout.write(f"{self.name}: ")

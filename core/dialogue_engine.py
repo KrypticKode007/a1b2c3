@@ -94,7 +94,7 @@ class AttunedDialogueEngine:
 
         # 3. Direct Introspection Query (Inner State, Feelings, Self-Awareness)
         if any(w in low for w in ("how do you feel", "how are you", "inside you", "introspect", "what are you feeling", "your state", "your mission", "purpose", "harmony", "balance")):
-            vis_note = f" Visually, I am also keeping track of {inner['visual_context']}." if outer_vis := self.consciousness.latest_visual_observation else ""
+            vis_note = f" Visually, I am also keeping track of {self.consciousness.latest_visual_observation}." if self.consciousness.latest_visual_observation else ""
             reply = (
                 f"Looking inward right now, I feel {inner['internal_feeling']}. "
                 f"{CORE_MISSION} I have shared {inner['memory_turns_active']} memory turns with you this session.{vis_note} "
