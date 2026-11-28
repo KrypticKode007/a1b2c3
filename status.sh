@@ -1,20 +1,19 @@
 #!/usr/bin/env bash
-echo "================================================="
-echo "  AUREN v5.2.0 — TERMUX REPOSITORY DIAGNOSTICS   "
-echo "================================================="
-echo "[1] Branch & Remote Sync:"
-git fetch origin --quiet 2>/dev/null || true
-git status -sb
-echo ""
-echo "[2] Recent Commits:"
-git log -n 5 --oneline
-echo ""
-echo "[3] Evolution Gate Pytest & CI Check:"
-python3 -m pytest -q tests/test_evolution_gate.py
-python3 auren_unified.py --ci --no-voice --no-vision
-echo ""
-if command -v gh >/dev/null 2>&1; then
-  echo "[4] Latest GitHub Actions CI Runs:"
-  gh run list -L 3 2>/dev/null || echo "Run gh auth login to view remote CI runs."
+set -e
+cd "$(dirname "$0")"
+
+echo "=== 1. Syntax & Bytecode Audit ==="
+python3 -m compileall -q -x '/modules/|/\.git/' . && echo "All Python files compiled cleanly."
+
+echo "=== 2. Unit & Integration Tests ==="
+python3 -m pytest -q
+
+echo "=== 3. Live Server & Endpoint Check ==="
+if pgrep -f auren_unified >/dev/null; then
+  curl -s -X POST http://localhost:8765/api/action \
+    -H "Content-Type: application/json" \
+    -d '{"action":"ask","text":"What is the speed of light?"}'
+  echo ""
+else
+  echo "Server is not currently running. Start with: nohup python3 -u auren_unified.py --server --no-voice --no-vision > auren_server.log 2>&1 &"
 fi
-echo "================================================="

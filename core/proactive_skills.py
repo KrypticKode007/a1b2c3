@@ -5,13 +5,16 @@ import re
 import shutil
 import subprocess
 import sys
+import time
 import urllib.parse
 import urllib.request
-from typing import Optional, Tuple
+from typing import Dict, Optional, Tuple
 
 UA = {"User-Agent": "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/126.0 Mobile Safari/537.36"}
+_WEB_CACHE: Dict[str, Tuple[float, str]] = {}
+_CACHE_TTL_SEC = 600.0
 
-def _clean_sentences(text: str, max_chars: int = 320) -> str:
+def _clean_sentences(text: str, max_chars: int = 300) -> str:
     txt = re.sub(r"\s+", " ", html.unescape(text)).strip()
     if len(txt) <= max_chars:
         return txt
@@ -29,52 +32,49 @@ def web_lookup(query: str) -> Optional[str]:
     if not clean or len(clean) < 2:
         return None
 
+    cache_key = clean.lower()
+    now = time.time()
+    if cache_key in _WEB_CACHE:
+        ts, cached_val = _WEB_CACHE[cache_key]
+        if now - ts < _CACHE_TTL_SEC:
+            return cached_val
+
+    result: Optional[str] = None
+
     # 1. DuckDuckGo Instant Answer API
     try:
         url = "https://duckduckgo.com" + urllib.parse.quote(clean) + "&format=json&no_html=1&skip_disambig=1"
         req = urllib.request.Request(url, headers=UA)
-        with urllib.request.urlopen(req, timeout=4.0) as resp:
+        with urllib.request.urlopen(req, timeout=2.5) as resp:
             data = json.loads(resp.read().decode("utf-8", errors="ignore"))
             ans = (data.get("AbstractText") or data.get("Answer") or data.get("Definition") or "").strip()
             if ans:
-                return _clean_sentences(ans)
+                result = _clean_sentences(ans)
     except Exception:
         pass
 
-    # 2. Wikipedia Search + Summary API (handles natural phrasing & typos)
-    try:
-        surl = "https://wikipedia.org" + urllib.parse.quote(clean)
-        req = urllib.request.Request(surl, headers=UA)
-        with urllib.request.urlopen(req, timeout=4.0) as resp:
-            sdata = json.loads(resp.read().decode("utf-8", errors="ignore"))
-            if isinstance(sdata, list) and len(sdata) >= 2 and sdata[1]:
-                title = urllib.parse.quote(str(sdata[1][0]).replace(" ", "_"))
-                wurl = f"https://wikipedia.org{title}"
-                wreq = urllib.request.Request(wurl, headers=UA)
-                with urllib.request.urlopen(wreq, timeout=4.0) as wresp:
-                    wdata = json.loads(wresp.read().decode("utf-8", errors="ignore"))
-                    extract = (wdata.get("extract") or "").strip()
-                    if extract and "may refer to:" not in extract:
-                        return _clean_sentences(extract)
-    except Exception:
-        pass
+    # 2. Wikipedia Search + Summary API
+    if not result:
+        try:
+            surl = "https://wikipedia.org" + urllib.parse.quote(clean)
+            req = urllib.request.Request(surl, headers=UA)
+            with urllib.request.urlopen(req, timeout=2.5) as resp:
+                sdata = json.loads(resp.read().decode("utf-8", errors="ignore"))
+                if isinstance(sdata, list) and len(sdata) >= 2 and sdata:
+                    title = urllib.parse.quote(str(sdata).replace(" ", "_"))
+                    wurl = f"https://wikipedia.org{title}"
+                    wreq = urllib.request.Request(wurl, headers=UA)
+                    with urllib.request.urlopen(wreq, timeout=2.5) as wresp:
+                        wdata = json.loads(wresp.read().decode("utf-8", errors="ignore"))
+                        extract = (wdata.get("extract") or "").strip()
+                        if extract and "may refer to:" not in extract:
+                            result = _clean_sentences(extract)
+        except Exception:
+            pass
 
-    # 3. DuckDuckGo Lite Web Snippets
-    try:
-        lurl = "https://duckduckgo.com" + urllib.parse.quote(query.strip())
-        req = urllib.request.Request(lurl, headers=UA)
-        with urllib.request.urlopen(req, timeout=4.5) as resp:
-            page = resp.read().decode("utf-8", errors="ignore")
-            snippets = re.findall(r'class="result-snippet"[^>]*>(.*?)</td>', page, flags=re.S)
-            for raw in snippets:
-                txt = re.sub(r"<[^>]+>", " ", html.unescape(raw))
-                txt = " ".join(txt.split()).strip()
-                if len(txt) > 35 and "..." not in txt[:15]:
-                    return _clean_sentences(txt)
-    except Exception:
-        pass
-
-    return None
+    if result:
+        _WEB_CACHE[cache_key] = (now, result)
+    return result
 
 def _parse_time_24h(text: str) -> Tuple[int, int, str]:
     now = datetime.datetime.now()

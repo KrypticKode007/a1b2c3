@@ -361,7 +361,13 @@ portrait.onload=()=>{
   }catch(e){}
 };
 portrait.src="/avatar?v=53";
+let lastRenderMs=0;
 function renderLoop(nowMs){
+  requestAnimationFrame(renderLoop);
+  if(document.hidden)return;
+  const minInterval=(speaking||listening)?16:95;
+  if(nowMs-lastRenderMs<minInterval)return;
+  lastRenderMs=nowMs;
   const sec=nowMs*0.001;curNod*=0.88;
   const exp=motor.expressiveness||1.0,art=motor.articulation_depth||1.05;
   if(listening&&analyser){
