@@ -43,5 +43,20 @@ class TestAurenArchitecture(unittest.TestCase):
         self.assertTrue(len(schemas) >= 5)
         self.assertTrue(hasattr(web_hud, "launch_hud_background"))
 
+
+    def test_v4_3_cognitive_and_dsp_engines(self):
+        from core.volume1_dsp_control import MerkleStateMachine, KalmanPIDController, ObjectPermanenceTracker
+        from core.volume2_cognition import CausalDoCalculusEngine, LexicographicEthicsArbiter
+        from core.volume3_metacognition import GlobalWorkspaceBroadcast
+        fsm = MerkleStateMachine(); fsm.transition("CALIBRATING"); fsm.transition("ACTIVE")
+        self.assertEqual(fsm.state, "ACTIVE")
+        pid = KalmanPIDController(); self.assertTrue(pid.step(1.0, 0.0) > 0.0)
+        trk = ObjectPermanenceTracker(); trk.update(((10.0, 10.0, 50.0, 50.0),)); out = trk.update(())
+        self.assertEqual(next(iter(out.values())).get("status"), "OBJECT_PERMANENCE_ACTIVE")
+        self.assertEqual(CausalDoCalculusEngine.backdoor_do({(1,0):0.8,(1,1):0.4}, {0:0.5,1:0.5}, 1), 0.6)
+        self.assertFalse(LexicographicEthicsArbiter().evaluate(False, dict(truthfulness=1.0)).get("permitted"))
+        win = GlobalWorkspaceBroadcast().compete((dict(module="ethics", safety_override=True), dict(module="audio", novelty=1.0)))
+        self.assertEqual(win.get("module"), "ethics")
+
 if __name__ == "__main__":
     unittest.main()

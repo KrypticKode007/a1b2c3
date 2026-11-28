@@ -23,11 +23,15 @@ from core.event_bus import EventBus
 from core.memory_engine import SemanticMemoryEngine
 from core.tool_registry import ToolRegistry
 from web_hud import launch_hud_background
+from core.replay_engine import SessionReplayEngine
+from core.volume1_dsp_control import MerkleStateMachine, SpectralDSPEngine, KalmanPIDController, ObjectPermanenceTracker, CrossModalAttention
+from core.volume2_cognition import TemporalKnowledgeGraph, CausalDoCalculusEngine, FreeEnergyActiveInference, RecursiveBayesianToM, LexicographicEthicsArbiter, SpeechActTrustProtocol
+from core.volume3_metacognition import ConfidenceCalibrator, HierarchicalTaskPlanner, GlobalWorkspaceBroadcast
 import formulas
 
 def enforce_macos_runtime():
     if "--ci" not in sys.argv and sys.platform != "darwin":
-        print(f"RUNTIME BLOCKED: Auren v4.2 runs exclusively on macOS (detected {platform.system()}).")
+        print(f"RUNTIME BLOCKED: Auren v4.3 runs exclusively on macOS (detected {platform.system()}).")
         sys.exit(1)
 
 class UnifiedAurenSystem:
@@ -56,6 +60,19 @@ class UnifiedAurenSystem:
             self.eyesight.start()
         self.audio = AudioSensoryEngine(voice_enabled=voice_enabled)
 
+        self.replay = SessionReplayEngine()
+        self.fsm = MerkleStateMachine()
+        self.fsm.transition("CALIBRATING")
+        self.fsm.transition("ACTIVE")
+        self.pid = KalmanPIDController()
+        self.tracker = ObjectPermanenceTracker()
+        self.tkg = TemporalKnowledgeGraph()
+        self.tkg.add_fact("Auren", "created_by", "KrypticKode007", pinned=True)
+        self.affect = FreeEnergyActiveInference()
+        self.tom = RecursiveBayesianToM()
+        self.ethics = LexicographicEthicsArbiter()
+        self.htn = HierarchicalTaskPlanner()
+        self.gwt = GlobalWorkspaceBroadcast()
         self._seed_semantic_memory()
         self._register_baseline_tools()
 
@@ -69,7 +86,7 @@ class UnifiedAurenSystem:
                     if urllib.request.urlopen("http://localhost:11434/api/tags", timeout=0.5).status == 200:
                         self.llm_client = OpenAI(api_key="ollama", base_url="http://localhost:11434/v1"); self.llm_provider = f"OLLAMA ({self.llm_model})"
                 except Exception: pass
-        self.bus.publish("system.boot", "orchestrator", {"version": "v4.2", "llm": self.llm_provider})
+        self.bus.publish("system.boot", "orchestrator", {"version": "v4.3", "llm": self.llm_provider})
 
     def _seed_semantic_memory(self):
         if not self.memory.recall("genesis planet earth", top_k=1):
@@ -95,14 +112,14 @@ class UnifiedAurenSystem:
         self.memory.close()
 
     def _reply(self, text: str):
-        print(f"\n[{self.name} v4.2 | Voice: {self.audio.male_voice}]\n{self.name} > {text}\n")
+        print(f"\n[{self.name} v4.3 | Voice: {self.audio.male_voice}]\n{self.name} > {text}\n")
         self.audio.speak(text)
 
     def get_engineering_telemetry(self) -> Dict[str, Any]:
         rss = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
         mem_mb = round(rss / (1024 * 1024) if sys.platform == "darwin" else rss / 1024, 2)
         return {
-            "version": "v4.2-world-class-architecture", "host": platform.platform(),
+            "version": "v4.3-world-class-architecture", "host": platform.platform(),
             "uptime_sec": round(time.time() - self.boot_time, 2), "memory_rss_mb": mem_mb,
             "threads": [t.name for t in threading.enumerate()], "event_bus_published": self.bus.published_count,
             "tools": self.tools.catalog(), "eyesight": self.eyesight.get_snapshot(), "sqlite": self.db.stats()
@@ -116,7 +133,7 @@ class UnifiedAurenSystem:
         if self.llm_client:
             try:
                 ctx = " | ".join(r for r in recalled)
-                sp = f"You are {self.name} v4.2 on macOS, engineered by KrypticKode007. Context: {ctx}. Vision: {snap}."
+                sp = f"You are {self.name} v4.3 on macOS, engineered by KrypticKode007. Context: {ctx}. Vision: {snap}."
                 msgs = list((dict(role="system", content=sp), dict(role="user", content=u)))
                 resp = self.llm_client.chat.completions.create(model=self.llm_model, messages=msgs, tools=self.tools.openai_schemas())
                 msg = next(iter(resp.choices)).message
@@ -144,6 +161,19 @@ class UnifiedAurenSystem:
         if not c: return True
         if lc in ("exit", "quit"):
             self.shutdown(); self._reply("Event bus drained. Sensors and databases closed."); return False
+        if lc == "replay":
+            print(json.dumps(self.replay.replay_summary(), indent=2)); return True
+        if lc == "cognitive-bench":
+            res = dict(
+                fsm_state=self.fsm.state,
+                fft_peak=SpectralDSPEngine.hann_fft_peak(tuple(0.5 for _ in range(16)), 1000.0),
+                pid_out=self.pid.step(1.0, 0.2),
+                do_calc=CausalDoCalculusEngine.backdoor_do({(1,0):0.8,(1,1):0.4}, {0:0.5,1:0.5}, 1),
+                affect=self.affect.step(0.1, 0.2),
+                ethics=self.ethics.evaluate(True, dict(truthfulness=0.95, beneficence=0.95)),
+                gwt_winner=self.gwt.compete((dict(module="vision", novelty=0.8, urgency=0.7, relevance=0.9),))
+            )
+            print(json.dumps(res, indent=2)); return True
         if lc == "wake-word":
             msg = self.audio.start_wake_word(lambda cmd: self._reply(self._respond(cmd or "status")))
             print(msg); return True
@@ -187,7 +217,7 @@ class UnifiedAurenSystem:
         self._reply(self._respond(c)); return True
 
     def start(self):
-        self._reply(f"{self.name} v4.2 Orchestrator online on macOS ({platform.machine()}). EventBus, SemanticMemory, ToolRegistry & Vision active.")
+        self._reply(f"{self.name} v4.3 Orchestrator online on macOS ({platform.machine()}). EventBus, SemanticMemory, ToolRegistry & Vision active.")
         while True:
             try:
                 if not self.handle_input(input("You > ")): break
@@ -202,6 +232,6 @@ if __name__ == "__main__":
         assert app.tools.invoke("eval_formulas").get("ok") is True
         assert len(app.memory.recall("Planet Earth", top_k=2)) >= 1
         assert app.bus.published_count >= 1
-        print("CI Verification Passed: Unified Auren v4.2 World-Class Architecture verified.")
+        print("CI Verification Passed: Unified Auren v4.3 World-Class Architecture verified.")
     else:
         app.start()

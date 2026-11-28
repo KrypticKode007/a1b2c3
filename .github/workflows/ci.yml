@@ -1,8 +1,7 @@
-name: Auren v4.0 Architecture CI
+name: Auren v4.3 All-Branch Architecture CI
 on:
   push:
-    branches:
-      - main
+  pull_request:
 jobs:
   verify:
     runs-on: ubuntu-latest
