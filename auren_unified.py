@@ -82,6 +82,9 @@ class UnifiedAurenSystem:
         self._vision_bridge_running = False
         self.code_verifier = SelfVerifyingCodeRunner(timeout_sec=5.0)
         self.workspace_indexer = LocalWorkspaceIndexer(self.store_actr_memory, lambda s, p, o: self.graph_rag.ingest_fact(s, p, o))
+        vault_path = os.path.expanduser("~/.auren/vault")
+        os.makedirs(vault_path, exist_ok=True)
+        self.workspace_indexer.index_directory(vault_path)
         self.router = SpecialistModelRouter(fast_model=os.getenv('FAST_MODEL', 'llama3.2:1b'), logic_model=os.getenv('LOGIC_MODEL', 'qwen2.5-coder:3b'))
         self.mlx_exporter = MLXAdapterExporter(actr_db_path='auren_actr_memory.db', out_dir='mlx_data')
         self.tools.register('verify_python', 'Execute and verify Python code in an isolated sandbox', lambda code='': self.code_verifier.run_and_verify(code), {'type': 'object', 'properties': {'code': {'type': 'string'}}})
