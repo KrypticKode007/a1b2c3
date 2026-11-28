@@ -5,3 +5,4 @@ __pycache__/
 *.db-shm
 auren_memory_log.json
 __pycache__/
+*.db
