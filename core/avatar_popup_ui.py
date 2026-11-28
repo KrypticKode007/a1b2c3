@@ -62,23 +62,46 @@ function buildPhonemeEnvelope(text){
   return frames;
 }
 
+let cachedVoices=[];
+if("speechSynthesis" in window){
+  const loadV=()=>{cachedVoices=window.speechSynthesis.getVoices()};
+  loadV();window.speechSynthesis.onvoiceschanged=loadV;
+}
+function pickWarmFemaleVoice(){
+  const vs=cachedVoices.length?cachedVoices:window.speechSynthesis.getVoices();
+  const prefs=[
+    /ava|allison|samantha|victoria|karen|moira|tessa|serena/i,
+    /aria|jenny|sonia|libby|natasha|sara|emma|claire/i,
+    /google uk english female/i,
+    /female|woman/i,
+    /google us english/i,
+    /en-gb|en_gb|en-au|en_au/i,
+    /en-us|en_us/i
+  ];
+  for(const rx of prefs){
+    const hit=vs.find(v=>rx.test(v.name)||rx.test(v.lang));
+    if(hit && !/male|daniel|david|alex|fred|jorge|thomas/i.test(hit.name)) return hit;
+  }
+  return vs.find(v=>/en/i.test(v.lang))||vs[0]||null;
+}
 function speakHuman(text){
   if(!("speechSynthesis" in window)||!text)return;
   window.speechSynthesis.cancel();
   phonemeTimeline=buildPhonemeEnvelope(text);
-  const sentences=text.match(/[^.!?]+[.!?]*/g)||[text];
+  const clauses=text.match(/[^.!?,;]+[.!?,;]*/g)||[text];
+  const chosenVoice=pickWarmFemaleVoice();
   let idx=0;
   function speakNext(){
-    if(idx>=sentences.length){speaking=false;syncState();return}
-    const part=sentences[idx++].trim();
+    if(idx>=clauses.length){speaking=false;syncState();return}
+    const part=clauses[idx++].trim();
     if(!part){speakNext();return}
     const u=new SpeechSynthesisUtterance(part);
-    const vs=window.speechSynthesis.getVoices();
-    const warmVoice=vs.find(v=>/natural|enhanced|google us english|daniel|alex|david|uk english male/i.test(v.name))||vs.find(v=>/en/i.test(v.lang));
-    if(warmVoice)u.voice=warmVoice;
-    u.rate=0.94;u.pitch=0.90;
-    u.onstart=()=>{if(!speaking){speaking=true;thinking=false;speechStartMs=performance.now();syncState()}curNod=2.2};
-    u.onend=()=>setTimeout(speakNext,130);
+    if(chosenVoice)u.voice=chosenVoice;
+    const isQ=part.endsWith("?"),isEx=part.endsWith("!"),isComma=/[,;]$/.test(part);
+    u.rate=isQ?0.94:(isComma?0.91:0.93);
+    u.pitch=isQ?1.10:(isEx?1.07:(isComma?1.03:1.01));
+    u.onstart=()=>{if(!speaking){speaking=true;thinking=false;speechStartMs=performance.now();syncState()}curNod=isQ?2.6:1.8};
+    u.onend=()=>setTimeout(speakNext,isComma?75:180);
     u.onerror=()=>{speaking=false;syncState()};
     window.speechSynthesis.speak(u);
   }
