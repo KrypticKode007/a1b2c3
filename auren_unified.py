@@ -384,6 +384,22 @@ class UnifiedAurenSystem:
         if lc.startswith("index-dir"):
             target = c[9:].strip() or "."
             print(json.dumps(self.workspace_indexer.index_directory(target), indent=2)); return True
+        if lc == "vault" or lc.startswith("vault "):
+            import shutil
+            vdir = os.path.expanduser("~/.auren/vault")
+            os.makedirs(vdir, exist_ok=True)
+            arg = c[5:].strip()
+            if arg == "sync":
+                print(json.dumps(self.workspace_indexer.index_directory(vdir), indent=2)); return True
+            if arg.startswith("add "):
+                src_file = os.path.expanduser(arg[4:].strip())
+                if not os.path.isfile(src_file):
+                    print(json.dumps({"ok": False, "error": f"File not found: {src_file}"}, indent=2)); return True
+                dest_file = os.path.join(vdir, os.path.basename(src_file))
+                shutil.copy2(src_file, dest_file)
+                print(json.dumps({"ok": True, "added": os.path.basename(src_file), "sync": self.workspace_indexer.index_directory(vdir)}, indent=2)); return True
+            files = sorted(f for f in os.listdir(vdir) if not f.startswith("."))
+            print(json.dumps({"vault_dir": vdir, "file_count": len(files), "files": files}, indent=2)); return True
         if lc.startswith("route "):
             print(json.dumps(self.router.route(c[6:]), indent=2)); return True
         if lc == "export-lora":

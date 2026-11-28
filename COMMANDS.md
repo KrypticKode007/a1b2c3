@@ -21,6 +21,8 @@
 - 8GB specialist model router: `route <prompt>` (`llama3.2:1b` fast vs `qwen2.5-coder:3b` logic)
 - Apple Silicon MLX 4-bit QLoRA exporter: `export-lora`
 
+- Offline document vault manager: `vault` (list), `vault add <file>`, `vault sync` (re-index `~/.auren/vault`)
+
 ## Commercial & Security Documentation
 - Quickstart & model setup: `ONBOARDING.md`
 - Air-gapped & local privacy architecture: `SECURITY_WHITEPAPER.md`
