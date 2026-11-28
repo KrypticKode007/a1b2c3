@@ -1,5 +1,5 @@
-import hashlib, json, math, re, urllib.request
-from typing import Any, Dict, List, Tuple
+import hashlib, json, math, re, time, urllib.request
+from typing import Any, Dict, List, Optional, Tuple
 
 class HybridGraphRAGEngine:
     def __init__(self, ollama_url: str = "http://localhost:11434/api/embeddings", embed_model: str = "nomic-embed-text"):
@@ -34,18 +34,35 @@ class HybridGraphRAGEngine:
 
     def ingest_fact(self, subj: str, pred: str, obj: str):
         self.triples.append((subj, pred, obj))
+        now = time.time()
         for entity in (subj, obj):
             if entity not in self.nodes:
-                self.nodes.update({entity: dict(vec=self.neural_or_trigram_embed(entity))})
+                self.nodes.update({entity: dict(vec=self.neural_or_trigram_embed(entity), last_accessed=now, access_count=1)})
+            else:
+                self.nodes[entity]["last_accessed"] = now
+                self.nodes[entity]["access_count"] = self.nodes[entity].get("access_count", 1) + 1
 
-    def multi_hop_query(self, query: str, max_hops: int = 2) -> Dict[str, Any]:
+    def multi_hop_query(self, query: str, max_hops: int = 2, actr_memories: Optional[List[Dict[str, Any]]] = None) -> Dict[str, Any]:
         q_vec = self.neural_or_trigram_embed(query)
+        now = time.time()
+        max_acc = max((info.get("access_count", 1) for info in self.nodes.values()), default=1)
         scored_nodes = list()
+
         for ent, info in self.nodes.items():
             sim = sum(a * b for a, b in zip(q_vec, info.get("vec")))
-            scored_nodes.append((round(sim, 4), ent))
+            hours = max(0.0, (now - info.get("last_accessed", now)) / 3600.0)
+            recency = math.exp(-0.01 * hours)
+            freq = math.log(1 + info.get("access_count", 1)) / math.log(1 + max_acc)
+            actr_score = (0.65 * sim) + (0.20 * recency) + (0.15 * freq)
+            scored_nodes.append((round(actr_score, 4), ent))
+
         scored_nodes.sort(key=lambda x: x.__getitem__(0), reverse=True)
         seeds = set(item.__getitem__(1) for item in scored_nodes[:2])
+        for s in seeds:
+            if s in self.nodes:
+                self.nodes[s]["last_accessed"] = now
+                self.nodes[s]["access_count"] = self.nodes[s].get("access_count", 1) + 1
+
         subgraph = list()
         frontier = set(seeds)
         for _ in range(max_hops):
@@ -58,4 +75,9 @@ class HybridGraphRAGEngine:
                     next_frontier.add(s)
                     next_frontier.add(o)
             frontier = next_frontier
-        return dict(seed_entities=list(seeds), reasoning_paths=subgraph[:10])
+
+        return dict(
+            seed_entities=list(seeds),
+            reasoning_paths=subgraph[:10],
+            actr_episodic_context=(actr_memories or [])[:3],
+        )

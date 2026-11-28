@@ -266,9 +266,9 @@ class UnifiedAurenSystem:
         if lc in ("exit", "quit"):
             self.shutdown(); self._reply("Event bus drained. Sensors and databases closed."); return False
         if lc.startswith("graph-rag "):
-            print(json.dumps(self.graph_rag.multi_hop_query(c.__getitem__(slice(10, None))), indent=2)); return True
+            q_txt = c.__getitem__(slice(10, None)); print(json.dumps(self.graph_rag.multi_hop_query(q_txt, actr_memories=self.recall_actr_memory(q_txt, top_k=3)), indent=2)); return True
         if lc == "discover":
-            print(json.dumps(self.discovery.run_scientific_cycle(list((0.98, 1.01, 0.99, 1.00, 1.02))), indent=2)); return True
+            obs = self.turn_latencies_ms if len(self.turn_latencies_ms) >= 3 else [h["score"] for h in self.recall_actr_memory("system", top_k=5)]; obs = obs if len(obs) >= 3 else list((0.98, 1.01, 0.99, 1.00, 1.02)); print(json.dumps(self.discovery.run_scientific_cycle(obs), indent=2)); return True
         if lc == "evolve":
             print(json.dumps(self.sandbox.evolve_generation(trials=15), indent=2)); return True
         if lc == "silicon":
