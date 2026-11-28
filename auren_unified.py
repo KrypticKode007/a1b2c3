@@ -199,6 +199,20 @@ class UnifiedAurenSystem:
             "tools": self.tools.catalog(), "eyesight": self.eyesight.get_snapshot(), "sqlite": self.db.stats()
         }
 
+    def get_v5_hud_snapshot(self) -> Dict[str, Any]:
+        avg_ms = round(sum(self.turn_latencies_ms) / len(self.turn_latencies_ms), 2) if self.turn_latencies_ms else 0.0
+        top_actr = self.recall_actr_memory("active context", top_k=3)
+        return {
+            "vad_running": getattr(self.vad_monitor, "running", False),
+            "vad_backend": getattr(self.vad_monitor, "backend", "passive"),
+            "speech_detected": bool(getattr(self.audio, "speech_detected", False)),
+            "tts_speaking": bool(getattr(self.streaming_voice, "is_speaking", False)),
+            "embed_mode": self.last_embed_mode,
+            "turns_logged": len(self.turn_latencies_ms),
+            "avg_turn_latency_ms": avg_ms,
+            "top_actr_memories": top_actr,
+        }
+
     def _log_turn_benchmark(self, t0: float, actr_hits: int):
         elapsed_ms = round((time.perf_counter() - t0) * 1000.0, 2)
         self.turn_latencies_ms.append(elapsed_ms)
