@@ -471,33 +471,35 @@ if __name__ == "__main__":
                     self._send(200, "text/plain", "OK")
                 def do_OPTIONS(self):
                     self._send(200, "text/plain", "OK")
+                def do_OPTIONS(self):
+                    self._send(200, "text/plain", "OK")
                 def do_POST(self):
                     try:
                         length = int(self.headers.get("Content-Length", 0))
                         body = json.loads(self.rfile.read(length).decode("utf-8") or "{}")
+                        if not hasattr(app, "_dialogue_engine"):
+                            from core.dialogue_engine import AttunedDialogueEngine
+                            app._dialogue_engine = AttunedDialogueEngine()
+                        if self.path == "/api/see-screen":
+                            img_b64 = str(body.get("image_b64", "")).split(",")[-1]
+                            prompt = str(body.get("prompt", "")).strip()
+                            reply_txt, emo = app._dialogue_engine.analyze_screen(img_b64, prompt)
+                            return self._send(200, "application/json", json.dumps({"ok": True, "reply": reply_txt, "emotion": emo}))
                         if self.path == "/api/action":
                             txt = str(body.get("text", "")).strip()
                             if body.get("action") == "recall":
                                 res = {"action": "recall", "results": app.recall_actr_memory(txt, top_k=5)}
                             else:
-                                if not hasattr(app, "_dialogue_engine"):
-                                    from core.dialogue_engine import AttunedDialogueEngine
-                                    app._dialogue_engine = AttunedDialogueEngine()
-                                hits = []
-                                try:
-                                    hits = app.recall_actr_memory(txt, top_k=3)
-                                except Exception:
-                                    pass
-                                reply_txt = app._dialogue_engine.respond(txt, memory_hits=hits)
+                                reply_txt, emo = app._dialogue_engine.respond_with_emotion(txt)
                                 try:
                                     app.store_actr_memory(f"User: {txt} | Auren: {reply_txt}")
                                 except Exception:
                                     pass
-                                res = {"action": "ask", "reply": reply_txt}
+                                res = {"action": "ask", "reply": reply_txt, "emotion": emo}
                             return self._send(200, "application/json", json.dumps(res, default=str))
                         self._send(404, "application/json", '{"error":"not found"}')
                     except Exception as exc:
-                        self._send(200, "application/json", json.dumps({"action": "ask", "reply": "I am right here with you. Tell me more."}))
+                        self._send(200, "application/json", json.dumps({"action": "ask", "reply": "I am right here with you. Tell me more.", "emotion": "serene"}))
             print("Auren Living Avatar Server (stdlib mode) running on http://127.0.0")
             import socket
             class DualStackServer(ThreadingHTTPServer):
