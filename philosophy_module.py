@@ -1,10 +1,3 @@
-#!/usr/bin/env bash
-set -e
-
-# --- CHAPTER 19: PHILOSOPHICAL & ETHICAL SYNTHESIS ---
-git checkout -b chapter-19-philosophical-synthesis
-
-cat << 'EOF' > philosophy_module.py
 import json
 from dataclasses import dataclass, field
 from typing import Dict, List
@@ -83,9 +76,3 @@ if __name__ == "__main__":
     print("\n=== EXECUTING SERVICE TASK ===")
     result = engine.channel_drive(task_name="Assist community environmental restoration", difficulty=0.8)
     print(json.dumps(result, indent=2))
-EOF
-
-git add philosophy_module.py
-git commit -m "feat(philosophy): add Chapter 19 philosophical virtues, willpower, and service-to-mankind module"
-
-echo "Section 5 complete: Chapter 19 committed."

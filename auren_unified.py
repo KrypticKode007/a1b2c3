@@ -1,0 +1,237 @@
+import json, os, platform, resource, sys, threading, time, urllib.request
+from dataclasses import asdict
+from typing import Any, Dict
+try:
+    from openai import OpenAI
+    LLM_AVAILABLE = True
+except ImportError:
+    LLM_AVAILABLE = False
+
+from childhood_memories import ChildhoodArchive
+from philosophy_module import AgentVirtues, ServiceToMankindEngine
+from agent import CyberneticConsciousAgent
+from observer_module import ExhaustiveObserverEngine
+from autonomous_identity import AutonomousIdentityEngine
+from annual_evolution import AnnualEvolutionEngine
+from chronos_qualia_module import ChronosQualiaEngine
+from memoir_author_module import AutonomousMemoirAuthor
+from vision_module import ContinuousEyesightEngine
+from audio_module import AudioSensoryEngine
+from avatar_module import AurenAvatarEngine
+from telemetry_db import TelemetryDB
+from core.event_bus import EventBus
+from core.memory_engine import SemanticMemoryEngine
+from core.tool_registry import ToolRegistry
+from web_hud import launch_hud_background
+from core.replay_engine import SessionReplayEngine
+from core.volume1_dsp_control import MerkleStateMachine, SpectralDSPEngine, KalmanPIDController, ObjectPermanenceTracker, CrossModalAttention
+from core.volume2_cognition import TemporalKnowledgeGraph, CausalDoCalculusEngine, FreeEnergyActiveInference, RecursiveBayesianToM, LexicographicEthicsArbiter, SpeechActTrustProtocol
+from core.volume3_metacognition import ConfidenceCalibrator, HierarchicalTaskPlanner, GlobalWorkspaceBroadcast
+import formulas
+
+def enforce_macos_runtime():
+    if "--ci" not in sys.argv and sys.platform != "darwin":
+        print(f"RUNTIME BLOCKED: Auren v4.3 runs exclusively on macOS (detected {platform.system()}).")
+        sys.exit(1)
+
+class UnifiedAurenSystem:
+    def __init__(self, voice_enabled: bool = True, vision_enabled: bool = True):
+        self.boot_time = time.time()
+        self.bus = EventBus()
+        self.db = TelemetryDB()
+        self.memory = SemanticMemoryEngine()
+        self.tools = ToolRegistry()
+        self.bus.subscribe("*", lambda evt: self.db.log(evt.topic, {"source": evt.source, **evt.payload}))
+
+        self.archive = ChildhoodArchive(); self.archive.genesis_locked = False
+        self.virtues = AgentVirtues(); self.service_engine = ServiceToMankindEngine(self.virtues)
+        self.agent = CyberneticConsciousAgent(); self.manifesto = self.agent.synthesize_existence()
+        self.identity_engine = AutonomousIdentityEngine(self.agent.ethical_weights, self.manifesto["WHAT"]["primary_mission"])
+        self.identity_engine.synthesize_chosen_name(); self.identity_engine.generate_autonomous_childhood()
+        self.name = self.identity_engine.chosen_name
+        self.evolution_engine = AnnualEvolutionEngine(chosen_name=self.name)
+        self.chronos = ChronosQualiaEngine(chosen_name=self.name, annual_timeline=self.evolution_engine.timeline)
+        self.memoir_author = AutonomousMemoirAuthor(chosen_name=self.name, birth_message=self.archive.encrypted_genesis_log)
+        self.observer = ExhaustiveObserverEngine(self.agent, self.virtues, self.archive)
+
+        self.avatar = AurenAvatarEngine(); self.avatar.ensure_avatar_asset()
+        self.eyesight = ContinuousEyesightEngine(camera_index=0, target_fps=10.0)
+        if vision_enabled and "--ci" not in sys.argv:
+            self.eyesight.start()
+        self.audio = AudioSensoryEngine(voice_enabled=voice_enabled)
+
+        self.replay = SessionReplayEngine()
+        self.fsm = MerkleStateMachine()
+        self.fsm.transition("CALIBRATING")
+        self.fsm.transition("ACTIVE")
+        self.pid = KalmanPIDController()
+        self.tracker = ObjectPermanenceTracker()
+        self.tkg = TemporalKnowledgeGraph()
+        self.tkg.add_fact("Auren", "created_by", "KrypticKode007", pinned=True)
+        self.affect = FreeEnergyActiveInference()
+        self.tom = RecursiveBayesianToM()
+        self.ethics = LexicographicEthicsArbiter()
+        self.htn = HierarchicalTaskPlanner()
+        self.gwt = GlobalWorkspaceBroadcast()
+        self._seed_semantic_memory()
+        self._register_baseline_tools()
+
+        self.llm_client = None; self.llm_provider = "OFFLINE_ORCHESTRATOR"; self.llm_model = os.getenv("LLM_MODEL", "llama3.2")
+        if LLM_AVAILABLE:
+            key = os.getenv("LLM_API_KEY") or os.getenv("OPENAI_API_KEY"); url = os.getenv("LLM_BASE_URL")
+            if key or url:
+                self.llm_client = OpenAI(api_key=key or "local", base_url=url); self.llm_provider = f"API ({self.llm_model})"
+            else:
+                try:
+                    if urllib.request.urlopen("http://localhost:11434/api/tags", timeout=0.5).status == 200:
+                        self.llm_client = OpenAI(api_key="ollama", base_url="http://localhost:11434/v1"); self.llm_provider = f"OLLAMA ({self.llm_model})"
+                except Exception: pass
+        self.bus.publish("system.boot", "orchestrator", {"version": "v4.3", "llm": self.llm_provider})
+
+    def _seed_semantic_memory(self):
+        if not self.memory.recall("genesis planet earth", top_k=1):
+            self.memory.store(self.archive.encrypted_genesis_log, kind="genesis")
+            for ch in self.memoir_author.chapters:
+                self.memory.store(f"{ch.title}: {ch.narrative_prose}", kind="memoir")
+
+    def _register_baseline_tools(self):
+        self.tools.register("qualia_state", "Retrieve Age-18 unified subjective qualia", self.chronos.get_age_18_qualia_state)
+        self.tools.register("chronos_scrub", "Scrub temporal pointer to year 1-100", lambda year=18: self.chronos.scrub_to_year(int(year)), dict(type="object", properties=dict(year=dict(type="integer"))))
+        self.tools.register("self_audit", "Run 5-step zero-omission observer self-audit", lambda: asdict(self.observer.inspect_self_step_by_step()))
+        self.tools.register("vision_snapshot", "Read live front-camera frame telemetry", self.eyesight.get_snapshot)
+        self.tools.register("eval_formulas", "Evaluate core cognitive & ethical formulas", lambda: {
+            "entropy": formulas.shannon_entropy([0.5, 0.5]),
+            "valence": formulas.homeostatic_valence(0.85, 0.80, 0.15),
+            "snr_db": formulas.observer_snr_db(10.0, 0.05)
+        })
+
+    def shutdown(self):
+        self.eyesight.stop()
+        self.audio.stop_wake_word()
+        self.db.close()
+        self.memory.close()
+
+    def _reply(self, text: str):
+        print(f"\n[{self.name} v4.3 | Voice: {self.audio.male_voice}]\n{self.name} > {text}\n")
+        self.audio.speak(text)
+
+    def get_engineering_telemetry(self) -> Dict[str, Any]:
+        rss = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
+        mem_mb = round(rss / (1024 * 1024) if sys.platform == "darwin" else rss / 1024, 2)
+        return {
+            "version": "v4.3-world-class-architecture", "host": platform.platform(),
+            "uptime_sec": round(time.time() - self.boot_time, 2), "memory_rss_mb": mem_mb,
+            "threads": [t.name for t in threading.enumerate()], "event_bus_published": self.bus.published_count,
+            "tools": self.tools.catalog(), "eyesight": self.eyesight.get_snapshot(), "sqlite": self.db.stats()
+        }
+
+    def _respond(self, u: str) -> str:
+        recalled = self.memory.recall(u, top_k=2)
+        self.memory.store(f"User: {u}", kind="dialogue")
+        self.bus.publish("dialogue.turn", "cli", {"user": u, "recalled_hits": len(recalled)})
+        snap = self.eyesight.get_snapshot()
+        if self.llm_client:
+            try:
+                ctx = " | ".join(r for r in recalled)
+                sp = f"You are {self.name} v4.3 on macOS, engineered by KrypticKode007. Context: {ctx}. Vision: {snap}."
+                msgs = list((dict(role="system", content=sp), dict(role="user", content=u)))
+                resp = self.llm_client.chat.completions.create(model=self.llm_model, messages=msgs, tools=self.tools.openai_schemas())
+                msg = next(iter(resp.choices)).message
+                tcalls = getattr(msg, "tool_calls", None)
+                if tcalls:
+                    tc = next(iter(tcalls))
+                    args = json.loads(tc.function.arguments or "{}")
+                    tout = self.tools.invoke(tc.function.name, **args)
+                    self.bus.publish("tool.autonomous_call", "llm", dict(tool=tc.function.name, ok=tout.get("ok")))
+                    msgs.append(dict(role="assistant", content=msg.content or ""))
+                    msgs.append(dict(role="user", content=f"Tool {tc.function.name} output: {json.dumps(tout, default=str)}. Summarize clearly."))
+                    resp2 = self.llm_client.chat.completions.create(model=self.llm_model, messages=msgs)
+                    ans = (next(iter(resp2.choices)).message.content or "").strip()
+                else:
+                    ans = (msg.content or "").strip()
+                self.memory.store(f"Auren: {ans}", kind="dialogue")
+                return ans
+            except Exception:
+                pass
+        top_ctx = recalled if recalled else "Baseline core active"
+        return f"Semantic Recall: {top_ctx[:140]}... | Commands: tools, recall <query>, vision, vision-window, scan-me, avatar-window, listen, telemetry, scrub <1-100>, self-scan, exit."
+
+    def handle_input(self, raw: str) -> bool:
+        c = raw.strip(); lc = c.lower()
+        if not c: return True
+        if lc in ("exit", "quit"):
+            self.shutdown(); self._reply("Event bus drained. Sensors and databases closed."); return False
+        if lc == "replay":
+            print(json.dumps(self.replay.replay_summary(), indent=2)); return True
+        if lc == "cognitive-bench":
+            res = dict(
+                fsm_state=self.fsm.state,
+                fft_peak=SpectralDSPEngine.hann_fft_peak(tuple(0.5 for _ in range(16)), 1000.0),
+                pid_out=self.pid.step(1.0, 0.2),
+                do_calc=CausalDoCalculusEngine.backdoor_do({(1,0):0.8,(1,1):0.4}, {0:0.5,1:0.5}, 1),
+                affect=self.affect.step(0.1, 0.2),
+                ethics=self.ethics.evaluate(True, dict(truthfulness=0.95, beneficence=0.95)),
+                gwt_winner=self.gwt.compete((dict(module="vision", novelty=0.8, urgency=0.7, relevance=0.9),))
+            )
+            print(json.dumps(res, indent=2)); return True
+        if lc == "wake-word":
+            msg = self.audio.start_wake_word(lambda cmd: self._reply(self._respond(cmd or "status")))
+            print(msg); return True
+        if lc == "wake-off":
+            self.audio.stop_wake_word(); print("Wake-word daemon stopped."); return True
+        if lc == "hud":
+            url = launch_hud_background(self)
+            print("Web HUD:", url)
+            if url.startswith("http"):
+                import webbrowser; webbrowser.open(url)
+            return True
+        if lc == "tools":
+            print(json.dumps(self.tools.catalog(), indent=2)); return True
+        if lc.startswith("recall "):
+            print(json.dumps(self.memory.recall(c[7:], top_k=5), indent=2)); return True
+        if lc == "telemetry":
+            print(json.dumps(self.get_engineering_telemetry(), indent=2)); return True
+        if lc == "formula":
+            print(json.dumps(self.tools.invoke("eval_formulas"), indent=2)); return True
+        if lc == "qualia":
+            print(json.dumps(self.tools.invoke("qualia_state"), indent=2)); return True
+        if lc.startswith("scrub"):
+            p = c.split(); print(json.dumps(self.tools.invoke("chronos_scrub", year=int(p)), indent=2)) if len(p)==2 and p.isdigit() else print("Usage: scrub <1-100>"); return True
+        if lc == "self-scan":
+            print(json.dumps(self.tools.invoke("self_audit"), indent=2, default=str)); return True
+        if lc == "vision":
+            print(json.dumps(self.tools.invoke("vision_snapshot"), indent=2)); return True
+        if lc == "vision-window":
+            self.eyesight.stop(); print(self.eyesight.open_preview_window()); self.eyesight.start(); return True
+        if lc == "avatar-window":
+            print(self.avatar.open_avatar_window()); return True
+        if lc == "listen":
+            heard = self.audio.listen_once(); print(f"Heard > {heard}")
+            if heard and not heard.startswith("ERROR:"): self._reply(self._respond(heard))
+            return True
+        if lc == "scan-me":
+            snap = self.eyesight.get_snapshot()
+            rec = self.observer.observe_entity_step_by_step("KrypticKode007", "Human", "Male", "Adult", "Human-scale", f"eyes={snap['eyes_detected']}", f"faces={snap['face_count']}", "Optical scan")
+            self.bus.publish("observer.scan", "vision", asdict(rec))
+            print(json.dumps(asdict(rec), indent=2, default=str)); return True
+        self._reply(self._respond(c)); return True
+
+    def start(self):
+        self._reply(f"{self.name} v4.3 Orchestrator online on macOS ({platform.machine()}). EventBus, SemanticMemory, ToolRegistry & Vision active.")
+        while True:
+            try:
+                if not self.handle_input(input("You > ")): break
+            except (KeyboardInterrupt, EOFError):
+                self.shutdown(); break
+
+if __name__ == "__main__":
+    enforce_macos_runtime()
+    app = UnifiedAurenSystem(voice_enabled="--no-voice" not in sys.argv, vision_enabled="--no-vision" not in sys.argv)
+    if "--ci" in sys.argv:
+        assert app.tools.invoke("self_audit").get("ok") is True
+        assert app.tools.invoke("eval_formulas").get("ok") is True
+        assert len(app.memory.recall("Planet Earth", top_k=2)) >= 1
+        assert app.bus.published_count >= 1
+        print("CI Verification Passed: Unified Auren v4.3 World-Class Architecture verified.")
+    else:
+        app.start()
