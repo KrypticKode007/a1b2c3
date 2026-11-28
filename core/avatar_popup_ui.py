@@ -4,7 +4,7 @@ AVATAR_POPUP_HTML = """<!doctype html><html><head><meta charset="utf-8">
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
 body{background:#06070b;font-family:-apple-system,sans-serif;overflow:hidden;display:flex;align-items:center;justify-content:center;height:100vh}
-.pod{width:342px;background:rgba(12,14,20,.96);border:1.5px solid rgba(255,208,80,.72);border-radius:30px;padding:14px;box-shadow:0 0 55px rgba(255,193,7,.28),0 24px 60px rgba(0,0,0,.9);transition:all .28s ease;position:relative}
+.pod{width:346px;background:rgba(12,14,20,.96);border:1.5px solid rgba(255,208,80,.72);border-radius:30px;padding:14px;box-shadow:0 0 55px rgba(255,193,7,.28),0 24px 60px rgba(0,0,0,.9);transition:all .28s ease;position:relative}
 .pod.listening{border-color:#ffe57f;box-shadow:0 0 58px rgba(255,215,64,.52)}
 .pod.speaking{border-color:#ffca28;box-shadow:0 0 76px rgba(255,193,7,.78)}
 .pod.collapsed{width:88px;height:88px;border-radius:50%;padding:6px;cursor:pointer}
@@ -17,8 +17,8 @@ canvas{width:100%;height:100%;display:block;touch-action:none}
 .listening .dot,.speaking .dot{background:#ffd54f;box-shadow:0 0 10px #ffd54f}
 .reply{font-size:12.5px;color:#f5edd6;max-height:62px;overflow-y:auto;margin-bottom:9px;line-height:1.42;padding:0 2px}
 .controls{display:flex;gap:5px}
-input{flex:1;min-width:0;background:#090b10;border:1px solid #42361b;border-radius:11px;padding:9px 10px;color:#fff8e1;font-size:12.5px;outline:none}
-button{background:linear-gradient(135deg,#ffe082,#d49b27);color:#12100b;border:none;border-radius:11px;padding:9px 10px;font-weight:800;font-size:11.5px;cursor:pointer;white-space:nowrap}
+input{flex:1;min-width:0;background:#090b10;border:1px solid #42361b;border-radius:11px;padding:9px 9px;color:#fff8e1;font-size:12.5px;outline:none}
+button{background:linear-gradient(135deg,#ffe082,#d49b27);color:#12100b;border:none;border-radius:11px;padding:9px 9px;font-weight:800;font-size:11px;cursor:pointer;white-space:nowrap}
 button.sec{background:#211d13;color:#ffd54f;border:1px solid #4f3f1c}
 button.sec.on{background:#ffd54f;color:#12100b}
 .min-btn{position:absolute;top:10px;right:10px;z-index:5;background:rgba(16,14,10,.88);color:#ffd54f;border:1px solid #5c491e;width:26px;height:26px;border-radius:50%;padding:0;font-size:14px}
@@ -29,16 +29,34 @@ button.sec.on{background:#ffd54f;color:#12100b}
     <canvas id="cv" width="512" height="512"></canvas>
   </div>
   <div class="status-row"><span><span class="dot"></span><span id="state-txt">ATTUNED STANDBY</span></span><span id="emo-txt">SERENE</span></div>
-  <div id="reply" class="reply">Tap Mic, Screen, or speak below.</div>
-  <div class="controls"><button id="micBtn" class="sec" onclick="toggleMic()">Mic</button><button id="scrBtn" class="sec" onclick="captureScreen()">Screen</button><input id="q" placeholder="Talk to Auren..." onkeydown="if(event.key==='Enter')sendPrompt()"><button onclick="sendPrompt()">Send</button></div>
+  <div id="reply" class="reply">Tap Mic, Vox, Screen, or talk below.</div>
+  <div class="controls"><button id="micBtn" class="sec" onclick="toggleMic()">Mic</button><button class="sec" onclick="cycleVoice()" title="Switch Voice">Vox</button><button id="scrBtn" class="sec" onclick="captureScreen()">Screen</button><input id="q" placeholder="Talk to Auren..." onkeydown="if(event.key==='Enter')sendPrompt()"><button onclick="sendPrompt()">Send</button></div>
 </div>
 <script>
-const cv=document.getElementById("cv"),pod=document.getElementById("pod"),st=document.getElementById("state-txt"),emoEl=document.getElementById("emo-txt"),rep=document.getElementById("reply");
+const cv=document.getElementById("cv"),pod=document.getElementById("cv").parentElement.parentElement,st=document.getElementById("state-txt"),emoEl=document.getElementById("emo-txt"),rep=document.getElementById("reply");
 let speaking=false,listening=false,thinking=false,emotion="serene",blinkAmt=0,nextBlink=130,t=0,audioUnlocked=false;
-let targetYaw=0,targetPitch=0,curYaw=0,curPitch=0,curJaw=0,curNod=0;
-let phonemeTimeline=[],speechStartMs=0,cachedVoices=[],screenStream=null;
+let targetYaw=0,targetPitch=0,curYaw=0,curPitch=0,curJaw=0,curSpread=0,curNod=0;
+let wordQueue=[],activeWord=null,cachedVoices=[],selectedVoiceIdx=-1,screenStream=null;
 
-if("speechSynthesis" in window){const lv=()=>{cachedVoices=window.speechSynthesis.getVoices()};lv();window.speechSynthesis.onvoiceschanged=lv}
+function loadVoices(){
+  if(!("speechSynthesis" in window))return;
+  const all=window.speechSynthesis.getVoices();
+  const en=all.filter(v=>/en/i.test(v.lang));
+  cachedVoices=en.length?en:all;
+  if(selectedVoiceIdx<0&&cachedVoices.length){
+    const fem=cachedVoices.findIndex(v=>/ava|samantha|victoria|aria|jenny|sonia|serena|female|woman|google uk english female/i.test(v.name)&&!/male|daniel|david|alex/i.test(v.name));
+    selectedVoiceIdx=fem>=0?fem:0;
+  }
+}
+if("speechSynthesis" in window){loadVoices();window.speechSynthesis.onvoiceschanged=loadVoices}
+function cycleVoice(){
+  loadVoices();
+  if(!cachedVoices.length){rep.textContent="No TTS voices available.";return}
+  selectedVoiceIdx=(selectedVoiceIdx+1)%cachedVoices.length;
+  const v=cachedVoices[selectedVoiceIdx];
+  rep.textContent="Voice switched to: "+v.name;
+  speakEmotional("Hello, this is my new voice.",emotion);
+}
 function syncState(){
   pod.className="pod"+(pod.classList.contains("collapsed")?" collapsed":"")+(speaking?" speaking":listening?" listening":"");
   st.textContent=speaking?"SPEAKING":listening?"LISTENING":thinking?"REFLECTING...":"ATTUNED STANDBY";
@@ -46,59 +64,86 @@ function syncState(){
 }
 function toggleCollapse(e){e.stopPropagation();pod.classList.toggle("collapsed");document.querySelector(".min-btn").textContent=pod.classList.contains("collapsed")?"+":"–"}
 function unlockAudio(){if(audioUnlocked||!("speechSynthesis" in window))return;const u=new SpeechSynthesisUtterance("");window.speechSynthesis.speak(u);audioUnlocked=true}
-cv.addEventListener("pointermove",(e)=>{const r=cv.getBoundingClientRect();targetYaw=((e.clientX-r.left)/r.width-0.5)*1.4;targetPitch=((e.clientY-r.top)/r.height-0.5)*1.2});
+cv.addEventListener("pointermove",(e)=>{const r=cv.getBoundingClientRect();targetYaw=((e.clientX-r.left)/r.width-0.5)*1.25;targetPitch=((e.clientY-r.top)/r.height-0.5)*1.05});
 cv.addEventListener("pointerleave",()=>{targetYaw=0;targetPitch=0});
-function pickWarmFemaleVoice(){
-  const vs=cachedVoices.length?cachedVoices:window.speechSynthesis.getVoices();
-  const prefs=[/ava|allison|samantha|victoria|karen|moira|tessa|serena/i,/aria|jenny|sonia|libby|natasha|sara|emma/i,/google uk english female/i,/female|woman/i,/google us english/i,/en-gb|en_gb|en-us|en_us/i];
-  for(const rx of prefs){const h=vs.find(v=>(rx.test(v.name)||rx.test(v.lang))&&!/male|daniel|david|alex|fred/i.test(v.name));if(h)return h}
-  return vs.find(v=>/en/i.test(v.lang))||vs[0]||null;
+function wordToSyllables(word){
+  const clean=word.toLowerCase().replace(/[^a-z]/g,"");
+  if(!clean)return [];
+  const groups=clean.match(/[aeiouy]+|[^aeiouy]+/g)||[clean];
+  return groups.map(g=>{
+    if(/[ou]/.test(g))return {open:0.95,spread:-0.35};
+    if(/[a]/.test(g))return {open:1.0,spread:0.15};
+    if(/[ei]/.test(g))return {open:0.62,spread:0.45};
+    if(/^[mbpfvw]/.test(g))return {open:0.04,spread:-0.1};
+    return {open:0.28,spread:0.05};
+  });
 }
-function buildPhonemeEnvelope(text){
-  const f=[];
-  for(const ch of text.toLowerCase()){
-    if("aou".includes(ch))f.push(0.95,0.75);
-    else if("ei".includes(ch))f.push(0.65,0.45);
-    else if("mbp".includes(ch))f.push(0.05,0.35);
-    else if(",;:".includes(ch))f.push(0,0,0,0);
-    else if(".!?".includes(ch))f.push(0,0,0,0,0,0);
-    else if(ch===" ")f.push(0.08);
-    else if(/[a-z]/.test(ch))f.push(0.38);
-  }
-  return f;
+function scheduleWordLipSync(word,rate){
+  const syls=wordToSyllables(word);
+  if(!syls.length)return;
+  const msPerSyl=Math.max(55,Math.min(145,(92/Math.max(0.65,rate))));
+  activeWord={syls,start:performance.now(),msPerSyl};
 }
 function speakEmotional(text,emo){
   emotion=emo||"serene";syncState();
   if(!("speechSynthesis" in window)||!text)return;
+  loadVoices();
   window.speechSynthesis.cancel();
-  phonemeTimeline=buildPhonemeEnvelope(text);
-  const clauses=text.match(/[^.!?,;]+[.!?,;]*/g)||[text];
-  const voice=pickWarmFemaleVoice();
-  const emoProfile={
-    joyful:{p:1.25,r:1.06,varP:0.10},
-    passionate:{p:1.18,r:1.13,varP:0.12},
-    sad:{p:0.82,r:0.79,varP:-0.07},
-    empathetic:{p:0.92,r:0.86,varP:0.06},
-    curious:{p:1.16,r:0.98,varP:0.11},
-    serene:{p:1.05,r:0.93,varP:0.06}
-  }[emotion]||{p:1.05,r:0.93,varP:0.06};
-  let idx=0;
-  function nextClause(){
-    if(idx>=clauses.length){speaking=false;syncState();return}
-    const part=clauses[idx++].trim();
-    if(!part){nextClause();return}
+  activeWord=null;
+  const voice=cachedVoices[selectedVoiceIdx]||null;
+  const phrases=text.match(/[^.!?,;:—]+[.!?,;:—]*/g)||[text];
+  const profile={
+    joyful:{p:1.28,r:1.08,swing:0.14},
+    passionate:{p:1.20,r:1.15,swing:0.16},
+    sad:{p:0.80,r:0.78,swing:-0.09},
+    empathetic:{p:0.92,r:0.85,swing:0.08},
+    curious:{p:1.18,r:1.00,swing:0.15},
+    serene:{p:1.06,r:0.94,swing:0.09}
+  }[emotion]||{p:1.06,r:0.94,swing:0.09};
+
+  let idx=0,boundaryFired=false,fallbackTimer=null;
+  function clearFallback(){if(fallbackTimer){clearInterval(fallbackTimer);fallbackTimer=null}}
+
+  function speakNextPhrase(){
+    clearFallback();
+    if(idx>=phrases.length){speaking=false;activeWord=null;syncState();return}
+    const part=phrases[idx++].trim();
+    if(!part){speakNextPhrase();return}
+
     const u=new SpeechSynthesisUtterance(part);
     if(voice)u.voice=voice;
-    const waveShift=Math.sin(idx*1.8)*emoProfile.varP;
-    const qBoost=part.endsWith("?")?0.14:(part.endsWith("!")?0.09:0);
-    u.pitch=Math.max(0.65,Math.min(1.55,emoProfile.p+waveShift+qBoost));
-    u.rate=Math.max(0.72,Math.min(1.30,emoProfile.r+(part.endsWith("!")?0.06:0)));
-    u.onstart=()=>{if(!speaking){speaking=true;thinking=false;speechStartMs=performance.now();syncState()}curNod=emotion==="joyful"?0.25:0.15};
-    u.onend=()=>setTimeout(nextClause,/[,;]$/.test(part)?85:175);
-    u.onerror=()=>{speaking=false;syncState()};
+    const isQ=part.endsWith("?"),isEx=part.endsWith("!"),isPause=/[,;:—]$/.test(part);
+    const wave=Math.sin(idx*2.1)*profile.swing;
+    const rate=Math.max(0.72,Math.min(1.32,profile.r+(isEx?0.07:(isPause?-0.04:0))+(idx%2===0?0.03:-0.03)));
+    const pitch=Math.max(0.62,Math.min(1.62,profile.p+wave+(isQ?0.18:(isEx?0.11:(isPause?0.05:-0.04)))));
+    u.rate=rate;u.pitch=pitch;
+
+    u.onstart=()=>{
+      if(!speaking){speaking=true;thinking=false;syncState()}
+      curNod=isQ?0.22:0.14;
+      const words=part.split(/\s+/).filter(Boolean);
+      let wi=0;
+      if(words.length)scheduleWordLipSync(words,rate);
+      const estWordMs=Math.max(160,(60000/(155*rate)));
+      fallbackTimer=setInterval(()=>{
+        if(boundaryFired)return;
+        wi++;
+        if(wi<words.length)scheduleWordLipSync(words[wi],rate);
+      },estWordMs);
+    };
+    u.onboundary=(e)=>{
+      if(e.name==="word"||typeof e.charIndex==="number"){
+        boundaryFired=true;
+        const sub=part.slice(e.charIndex);
+        const m=sub.match(/^[^\s.!?,;:—]+/);
+        if(m)scheduleWordLipSync(m,rate);
+      }
+    };
+    u.onend=()=>{clearFallback();activeWord=null;setTimeout(speakNextPhrase,isPause?70:160)};
+    u.onerror=()=>{clearFallback();speaking=false;activeWord=null;syncState()};
     window.speechSynthesis.speak(u);
   }
-  nextClause();
+  speakNextPhrase();
 }
 async function captureScreen(){
   unlockAudio();
@@ -107,7 +152,7 @@ async function captureScreen(){
     if(!screenStream){
       screenStream=await navigator.mediaDevices.getDisplayMedia({video:true});
       document.getElementById("scrBtn").classList.add("on");
-      screenStream.getVideoTracks()[0].onended=()=>{screenStream=null;document.getElementById("scrBtn").classList.remove("on")};
+      screenStream.getVideoTracks().onended=()=>{screenStream=null;document.getElementById("scrBtn").classList.remove("on")};
     }
     const vid=document.createElement("video");vid.srcObject=screenStream;await vid.play();
     const sc=document.createElement("canvas");sc.width=640;sc.height=Math.round(640*(vid.videoHeight/Math.max(1,vid.videoWidth)));
@@ -138,7 +183,7 @@ function toggleMic(){
   if(listening&&recog){recog.stop();return}
   recog=new SR();recog.lang="en-US";recog.interimResults=false;
   recog.onstart=()=>{listening=true;document.getElementById("micBtn").classList.add("on");syncState()};
-  recog.onresult=(e)=>{const spoken=e.results[0][0].transcript;rep.textContent="You: "+spoken;sendPrompt(spoken)};
+  recog.onresult=(e)=>{const spoken=e.results.transcript;rep.textContent="You: "+spoken;sendPrompt(spoken)};
   recog.onend=recog.onerror=()=>{listening=false;document.getElementById("micBtn").classList.remove("on");syncState()};
   recog.start();
 }
@@ -149,6 +194,7 @@ varying vec2 vUv;
 uniform sampler2D uTex;
 uniform vec2 uRot;
 uniform float uJaw;
+uniform float uSpread;
 uniform float uBlink;
 uniform float uEnergy;
 void main(){
@@ -157,39 +203,62 @@ void main(){
   vec2 nc=vUv-vec2(0.5,0.51);
   float nose=exp(-dot(nc*vec2(15.0,8.5),nc*vec2(15.0,8.5)))*0.75;
   float depth=clamp(head*0.85+nose,0.0,1.0);
-  vec2 uv=vUv-uRot*depth*0.055;
-  uv=(uv-0.5)*(0.96-uEnergy*0.015)+0.5;
-  float jawX=smoothstep(0.18,0.04,abs(uv.x-0.5));
-  float jawY=smoothstep(0.60,0.64,uv.y)*(1.0-smoothstep(0.75,0.84,uv.y));
-  float jawMask=jawX*jawY;
-  float mouthGap=0.0;
-  if(uJaw>0.02){
-    float openAmt=uJaw*0.032;
-    if(uv.y>0.614){
-      float distFromLip=uv.y-0.614;
-      if(distFromLip<openAmt*jawX){mouthGap=1.0;}
-      else{uv.y-=openAmt*jawMask;}
+  vec2 uv=vUv-uRot*depth*0.05;
+  uv=(uv-0.5)*(0.965-uEnergy*0.01)+0.5;
+
+  // Precision lip & mouth articulation pinned strictly at lip seam (y=0.618, half-width=0.062)
+  float mouthY=0.618;
+  float halfW=0.062*(1.0+uSpread*0.22);
+  float dx=(uv.x-0.5)/halfW;
+  float lipProfile=clamp(1.0-dx*dx,0.0,1.0);
+  lipProfile=lipProfile*lipProfile*(3.0-2.0*lipProfile);
+
+  float dy=uv.y-mouthY;
+  float openHalf=uJaw*0.015*lipProfile;
+  float inMouth=0.0;
+
+  if(uJaw>0.01 && abs(dx)<1.05){
+    // Horizontal vowel rounding/widening localized to lips
+    float lipZoneY=exp(-dy*dy*2400.0)*exp(-dx*dx*1.4);
+    uv.x-=(uv.x-0.5)*uSpread*0.14*lipZoneY;
+
+    if(abs(dy)<openHalf){
+      inMouth=1.0;
+    }else if(dy>=openHalf){
+      // Smoothly displace lower lip & chin downward without tearing cheeks
+      float lowerFalloff=exp(-(dy-openHalf)*24.0)*exp(-dx*dx*1.1);
+      uv.y-=openHalf*lowerFalloff;
+    }else{
+      // Subtle upper lip lift while keeping nose tip (y=0.545) completely locked
+      float upperFalloff=exp((dy+openHalf)*42.0)*exp(-dx*dx*1.5);
+      uv.y+=openHalf*0.32*upperFalloff;
     }
   }
+
   vec4 col=texture2D(uTex,clamp(uv,0.002,0.998));
-  if(mouthGap>0.5){
-    float glow=smoothstep(0.075,0.0,abs(uv.x-0.5));
-    col.rgb=mix(vec3(0.03,0.035,0.05),vec3(1.0,0.82,0.28),glow*(0.45+uEnergy*0.5));
+
+  if(inMouth>0.5){
+    float edgeShade=smoothstep(0.0,openHalf,abs(dy));
+    float centerWarmth=clamp(1.0-abs(dx)*1.2,0.0,1.0);
+    vec3 cavity=mix(vec3(0.025,0.028,0.038),vec3(0.14,0.10,0.04),centerWarmth*0.45);
+    col.rgb=mix(cavity,col.rgb*0.35,edgeShade*0.65);
   }
+
+  // Aligned Gold Orb Eye Glow & Eyelids (y=0.422)
   vec2 eL=(uv-vec2(0.378,0.422))*vec2(1.0,1.6);
   vec2 eR=(uv-vec2(0.622,0.422))*vec2(1.0,1.6);
-  float dL=length(eL), dR=length(eR);
-  float eyeGlow=(exp(-dL*dL*220.0)+exp(-dR*dR*220.0))*uEnergy*0.65;
+  float eyeGlow=(exp(-dot(eL,eL)*220.0)+exp(-dot(eR,eR)*220.0))*uEnergy*0.55;
   col.rgb+=vec3(1.0,0.82,0.25)*eyeGlow;
+
   if(uBlink>0.01){
-    float lidH=0.034*uBlink;
-    float inEyeL=step(abs(uv.x-0.378),0.055)*step(abs(uv.y-0.422),lidH);
-    float inEyeR=step(abs(uv.x-0.622),0.055)*step(abs(uv.y-0.422),lidH);
-    float lidMask=clamp(inEyeL+inEyeR,0.0,1.0);
-    col.rgb=mix(col.rgb,vec3(0.09,0.10,0.13),lidMask*0.92);
+    float lidH=0.032*uBlink;
+    float inEyeL=step(abs(uv.x-0.378),0.054)*step(abs(uv.y-0.422),lidH);
+    float inEyeR=step(abs(uv.x-0.622),0.054)*step(abs(uv.y-0.422),lidH);
+    col.rgb=mix(col.rgb,vec3(0.09,0.10,0.13),clamp(inEyeL+inEyeR,0.0,1.0)*0.92);
   }
+
   float auraMask=smoothstep(0.28,0.52,length(vUv-vec2(0.5,0.46)));
-  col.rgb+=vec3(1.0,0.78,0.20)*auraMask*uEnergy*0.22;
+  col.rgb+=vec3(1.0,0.78,0.20)*auraMask*uEnergy*0.20;
   gl_FragColor=col;
 }`;
 function mkShader(type,src){const s=gl.createShader(type);gl.shaderSource(s,src);gl.compileShader(s);return s}
@@ -207,26 +276,34 @@ gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
 const portrait=new Image();portrait.crossOrigin="anonymous";
 portrait.onload=()=>{gl.bindTexture(gl.TEXTURE_2D,tex);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,portrait)};
 portrait.src="/avatar";
-const uRot=gl.getUniformLocation(prog,"uRot"),uJaw=gl.getUniformLocation(prog,"uJaw"),uBlink=gl.getUniformLocation(prog,"uBlink"),uEnergy=gl.getUniformLocation(prog,"uEnergy");
+const uRot=gl.getUniformLocation(prog,"uRot"),uJaw=gl.getUniformLocation(prog,"uJaw"),uSpread=gl.getUniformLocation(prog,"uSpread"),uBlink=gl.getUniformLocation(prog,"uBlink"),uEnergy=gl.getUniformLocation(prog,"uEnergy");
 function renderLoop(){
   t+=0.04;curNod*=0.88;
-  let targetJaw=0,energy=0.12;
-  if(speaking&&phonemeTimeline.length>0){
-    const fi=Math.floor((performance.now()-speechStartMs)/52);
-    const amp=phonemeTimeline[fi%phonemeTimeline.length]||0;
-    energy=0.25+amp*0.75;targetJaw=amp;
-  }else if(listening){energy=0.35;targetJaw=0.04}
-  curJaw+=(targetJaw-curJaw)*0.36;
-  const autoX=speaking?Math.sin(t*1.1)*0.42:Math.sin(t*0.4)*0.24;
-  const autoY=speaking?Math.sin(t*2.0)*0.24:(listening?0.22:Math.cos(t*0.45)*0.16)+curNod;
+  let targetJaw=0,targetSpread=0,energy=0.10;
+  if(speaking&&activeWord){
+    const elapsed=performance.now()-activeWord.start;
+    const idx=Math.floor(elapsed/activeWord.msPerSyl);
+    const localPhase=(elapsed%activeWord.msPerSyl)/activeWord.msPerSyl;
+    const pulse=Math.sin(localPhase*Math.PI);
+    const syl=activeWord.syls[Math.min(idx,activeWord.syls.length-1)];
+    if(idx<activeWord.syls.length&&syl){
+      targetJaw=syl.open*pulse;
+      targetSpread=syl.spread*pulse;
+      energy=0.25+targetJaw*0.75;
+    }
+  }else if(listening){energy=0.32;targetJaw=0.03}
+  curJaw+=(targetJaw-curJaw)*0.42;
+  curSpread+=(targetSpread-curSpread)*0.35;
+  const autoX=speaking?Math.sin(t*1.1)*0.38:Math.sin(t*0.4)*0.22;
+  const autoY=speaking?Math.sin(t*2.0)*0.22:(listening?0.20:Math.cos(t*0.45)*0.15)+curNod;
   curYaw+=(targetYaw+autoX-curYaw)*0.10;
   curPitch+=(targetPitch+autoY-curPitch)*0.10;
   if(--nextBlink<=0){blinkAmt=1.0;nextBlink=130+Math.floor(Math.random()*115)}
   if(blinkAmt>0){blinkAmt=Math.max(0,blinkAmt-0.16)}
-  const lidCurve=Math.sin(blinkAmt*Math.PI);
   gl.uniform2f(uRot,curYaw,curPitch);
   gl.uniform1f(uJaw,curJaw);
-  gl.uniform1f(uBlink,lidCurve);
+  gl.uniform1f(uSpread,curSpread);
+  gl.uniform1f(uBlink,Math.sin(blinkAmt*Math.PI));
   gl.uniform1f(uEnergy,energy);
   gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
   requestAnimationFrame(renderLoop);
