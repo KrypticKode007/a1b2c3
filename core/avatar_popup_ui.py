@@ -187,6 +187,7 @@ varying vec2 vUv;
 uniform sampler2D uTex;
 uniform vec2 uRot;
 uniform float uJaw;
+uniform float uMouthY;
 uniform float uSpread;
 uniform float uRound;
 uniform float uSmile;
@@ -206,10 +207,10 @@ void main(){
   uv.y+=uBrow*0.015*browZone;
 
   float cornerDist=abs(abs(uv.x-0.5)-0.062);
-  float cornerMask=exp(-cornerDist*cornerDist*850.0)*exp(-pow((uv.y-0.618)*26.0,2.0));
+  float cornerMask=exp(-cornerDist*cornerDist*850.0)*exp(-pow((uv.y-uMouthY)*26.0,2.0));
   uv.y+=uSmile*0.018*cornerMask;
 
-  float mouthY=0.618;
+  float mouthY=uMouthY;
   float halfW=0.068*(1.0+uSpread*0.26-uRound*0.24);
   float dx=(uv.x-0.5)/halfW;
   float arch=pow(clamp(1.0-dx*dx,0.0,1.0),1.45);
@@ -279,9 +280,25 @@ gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);
 gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
 gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
 const portrait=new Image();portrait.crossOrigin="anonymous";
-portrait.onload=()=>{gl.bindTexture(gl.TEXTURE_2D,tex);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,portrait)};
+let detectedMouthY=0.648;
+portrait.onload=()=>{
+  gl.bindTexture(gl.TEXTURE_2D,tex);
+  gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,portrait);
+  try{
+    const c2=document.createElement("canvas");c2.width=128;c2.height=128;
+    const x2=c2.getContext("2d");x2.drawImage(portrait,0,0,128,128);
+    const imgd=x2.getImageData(56,74,16,18).data;
+    let bestRow=83,minLum=1e9;
+    for(let r=0;r<18;r++){
+      let lum=0;
+      for(let col=0;col<16;col++){const i=(r*16+col)*4;lum+=imgd[i]+imgd[i+1]+imgd[i+2];}
+      if(lum<minLum){minLum=lum;bestRow=74+r;}
+    }
+    detectedMouthY=(bestRow+0.5)/128.0;
+  }catch(e){}
+};
 portrait.src="/avatar";
-const uRot=gl.getUniformLocation(prog,"uRot"),uJaw=gl.getUniformLocation(prog,"uJaw"),uSpread=gl.getUniformLocation(prog,"uSpread"),uRound=gl.getUniformLocation(prog,"uRound"),uSmile=gl.getUniformLocation(prog,"uSmile"),uBrow=gl.getUniformLocation(prog,"uBrow"),uBlink=gl.getUniformLocation(prog,"uBlink"),uEnergy=gl.getUniformLocation(prog,"uEnergy");
+const uRot=gl.getUniformLocation(prog,"uRot"),uJaw=gl.getUniformLocation(prog,"uJaw"),uMouthY=gl.getUniformLocation(prog,"uMouthY"),uSpread=gl.getUniformLocation(prog,"uSpread"),uRound=gl.getUniformLocation(prog,"uRound"),uSmile=gl.getUniformLocation(prog,"uSmile"),uBrow=gl.getUniformLocation(prog,"uBrow"),uBlink=gl.getUniformLocation(prog,"uBlink"),uEnergy=gl.getUniformLocation(prog,"uEnergy");
 function renderLoop(nowMs){
   const sec=nowMs*0.001;curNod*=0.88;
   const exp=motor.expressiveness||1.0;
@@ -314,6 +331,7 @@ function renderLoop(nowMs){
   if(blinkAmt>0){blinkAmt=Math.max(0,blinkAmt-0.16)}
   gl.uniform2f(uRot,curYaw,curPitch);
   gl.uniform1f(uJaw,curJaw);
+  gl.uniform1f(uMouthY,detectedMouthY);
   gl.uniform1f(uSpread,curSpread);
   gl.uniform1f(uRound,curLipRound);
   gl.uniform1f(uSmile,curSmile);
