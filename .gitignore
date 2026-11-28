@@ -8,3 +8,4 @@ __pycache__/
 *.db
 mlx_data/
 modules/
+dist/

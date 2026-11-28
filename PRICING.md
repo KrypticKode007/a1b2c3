@@ -1,12 +1,10 @@
-# Auren Workstation — Licensing & Editions
+# Auren Cyber-Physical Workstation (v5.4.0) — Editions & Pricing
 
-| Feature | Community ($0) | Pro Workstation ($79 one-time) | Studio / Agency ($299 one-time) |
-| :--- | :---: | :---: | :---: |
-| Core CLI & ACT-R Memory | Included | Included | Included |
-| 8GB Specialist Router | Included | Included | Included |
-| PDF, DOCX & CSV Document Parser | — | Included | Included |
-| Interactive Web HUD & Voice VAD | — | Included | Included |
-| MLX 4-Bit QLoRA Custom Fine-Tuning | — | — | Included |
-| License Scope | Personal / Eval | 1 Commercial Seat | Up to 5 Commercial Seats |
+**Official Storefront:** [Get Auren Pro & Robotics Licenses](https://lemonsqueezy.com) *(replace with your live Lemon Squeezy product URL once published)*
 
-For commercial or enterprise volume licensing, contact **KrypticKode007** via GitHub.
+| Edition | Price | Included Capabilities |
+| :--- | :--- | :--- |
+| **Community Edition** | **Free (Apache-2.0)** | Full open-source codebase, 3D WebGL depth-mapped avatar, ACT-R & Temporal memory, and Android Overlay source. |
+| **Personal Workstation** | **$29 (One-Time)** | Pre-packaged `Auren-Workstation-v5.4.0.zip`, macOS & Android Overlay setup, personal use on up to 2 devices. |
+| **Pro & Developer License** | **$79 (One-Time)** | Everything in Personal + commercial deployment rights, Lemon Squeezy activation key, MLX QLoRA fine-tuning, and `v5.x` updates. |
+| **Robotics & Enterprise Fleet** | **$249 (One-Time)** | Everything in Pro + multi-device commercial rights, `Hidden-Robotics` ESP32-S3/ROS 2 firmware bridge, and priority support. |

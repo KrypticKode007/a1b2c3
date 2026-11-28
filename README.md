@@ -1,3 +1,5 @@
+[![Get Auren Pro](https://shields.io)](https://lemonsqueezy.com)
+
 # LifeBook Gen-1: Auren Cyber-Physical Workstation (v5.4.0)
 
 **A sovereign, self-healing, multimodal AI companion uniting 3D articulated facial/vocal synthesis, cumulative temporal-causal memory, offline Apple Silicon & Android Termux intelligence, and physical robotics control.**
