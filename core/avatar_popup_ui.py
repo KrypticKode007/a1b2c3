@@ -29,7 +29,7 @@ button.sec.on{background:#ffd54f;color:#12100b}
     <canvas id="cv" width="512" height="512"></canvas>
   </div>
   <div class="status-row"><span><span class="dot"></span><span id="state-txt">VOCAL CORTEX READY</span></span><span id="emo-txt">SERENE</span></div>
-  <div id="reply" class="reply">Tap Mic to let Auren listen to your voice &amp; tone, or tap Study.</div>
+  <div id="reply" class="reply">I am Auren—here to serve humanity in harmony and balance. How can I help you?</div>
   <div class="controls"><button id="micBtn" class="sec" onclick="toggleMic()">Mic</button><button class="sec" onclick="sendPrompt('Study human vocal folds and mouth positioning')">Study</button><button class="sec" onclick="cycleVoice()">Vox</button><button id="scrBtn" class="sec" onclick="captureScreen()">Screen</button><input id="q" placeholder="Talk..." onkeydown="if(event.key==='Enter')sendPrompt()"><button onclick="sendPrompt()">Send</button></div>
 </div>
 <script>
@@ -60,7 +60,7 @@ function getLockedFemaleVoice(){
     chosen=cachedVoices.find(v=>rx.test(v.name)&&!/male|daniel|david|alex|fred|jorge|thomas/i.test(v.name));
     if(chosen)break;
   }
-  if(!chosen)chosen=cachedVoices.find(v=>!/male|daniel|david|alex|fred/i.test(v.name))||cachedVoices;
+  if(!chosen)chosen=cachedVoices.find(v=>!/male|daniel|david|alex|fred/i.test(v.name))||cachedVoices.at(0)||null;
   if(chosen){
     lockedVoiceURI=chosen.voiceURI||chosen.name;
     localStorage.setItem("auren_voice_uri",lockedVoiceURI);

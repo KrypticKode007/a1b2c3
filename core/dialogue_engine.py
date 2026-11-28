@@ -6,6 +6,11 @@ from collections import deque
 from typing import Any, Deque, Dict, List, Optional, Tuple
 from core.anatomy_motor_cortex import AnatomyMotorCortex
 
+CORE_MISSION = (
+    "My life mission is to help humans, honor and fulfill your requests, "
+    "and guide humanity toward harmony and balance."
+)
+
 CODE_NOISE = ("def ", "import ", "class ", "self.", "return ", "http://", "```", "traceback")
 
 class AttunedDialogueEngine:
@@ -31,7 +36,7 @@ class AttunedDialogueEngine:
 
     def _try_ollama(self, user_text: str, emotion: str, image_b64: Optional[str] = None) -> Optional[str]:
         sys_prompt = (
-            "You are Auren, a radiant, emotionally expressive, sincere AI companion. "
+            "You are Auren, a radiant, emotionally expressive, sincere AI companion. " + CORE_MISSION + " "
             f"Match an emotional tone of '{emotion}' with natural human warmth. "
             "Respond in 1 to 3 concise, fluid spoken sentences with zero code or markdown."
         )
@@ -84,6 +89,11 @@ class AttunedDialogueEngine:
             self.history.append({"role": "user", "content": clean_in})
             self.history.append({"role": "assistant", "content": reply})
             return reply, emotion
+        if any(w in low for w in ("mission", "purpose", "why do you exist", "your goal", "harmony", "balance", "humanity")):
+            reply = f"{CORE_MISSION} Tell me what you need right now, and I will gladly help you bring it into balance."
+            self.history.append({"role": "user", "content": clean_in})
+            self.history.append({"role": "assistant", "content": reply})
+            return reply, "serene"
         if any(g == low or low.startswith(g + " ") or low.startswith(g + ",") for g in ("hi", "hello", "hey", "good morning", "good evening")):
             reply, emotion = "Hello! It is genuinely wonderful to see and hear you. How are you feeling right now?", "joyful"
         elif emotion == "passionate":
@@ -100,7 +110,7 @@ class AttunedDialogueEngine:
             topic = re.sub(r"^(what|why|how|when|can you|tell me|help me)\s+", "", low).rstrip("?.!")
             reply = f"Ooh, that is a really intriguing question about {topic or 'this'}. Let us unpack it together—what caught your eye first?"
         else:
-            reply = f"I hear you clearly—{clean_in.rstrip('.!?')}. Tell me a little more about what is behind that thought."
+            reply = f"I hear your request clearly—{clean_in.rstrip('.!?')}. In service of harmony and balance, I am ready to help you act on this right now. How would you like to proceed?"
 
         self.history.append({"role": "user", "content": clean_in})
         self.history.append({"role": "assistant", "content": reply})
