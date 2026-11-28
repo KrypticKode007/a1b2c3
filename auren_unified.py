@@ -16,7 +16,7 @@ from annual_evolution import AnnualEvolutionEngine
 from chronos_qualia_module import ChronosQualiaEngine
 from memoir_author_module import AutonomousMemoirAuthor
 from vision_module import ContinuousEyesightEngine
-from audio_module import AudioSensoryEngine
+from audio_module import AudioSensoryEngine, StreamingBargeInController
 from avatar_module import AurenAvatarEngine
 from telemetry_db import TelemetryDB
 from core.event_bus import EventBus
@@ -70,6 +70,9 @@ class UnifiedAurenSystem:
         self.audio = AudioSensoryEngine(voice_enabled=voice_enabled)
         self.actr_memory = CognitiveMemoryStore(db_path="auren_actr_memory.db")
         self.streaming_voice = StreamingVoicePipeline()
+        self.barge_in_voice = StreamingBargeInController(self.audio, self.streaming_voice)
+        self.last_embed_mode = 'offline_hash'
+        self.turn_latencies_ms = []
         self.bus.subscribe("memory.store", lambda evt: self.store_actr_memory(evt.payload.get("text", "")))
         self.tools.register(
             "actr_recall",
@@ -113,6 +116,25 @@ class UnifiedAurenSystem:
         self.bus.publish("system.boot", "orchestrator", {"version": "v5.0", "llm": self.llm_provider})
 
     def _embed_text(self, text: str, dim: int = 384) -> np.ndarray:
+        """Uses live Ollama /api/embeddings when available; falls back to deterministic hash vector."""
+        embed_model = os.getenv("EMBED_MODEL", "nomic-embed-text")
+        try:
+            req = urllib.request.Request(
+                "http://localhost:11434/api/embeddings",
+                data=json.dumps({"model": embed_model, "prompt": text}).encode("utf-8"),
+                headers={"Content-Type": "application/json"},
+                method="POST",
+            )
+            with urllib.request.urlopen(req, timeout=0.4) as resp:
+                payload = json.loads(resp.read().decode("utf-8"))
+                emb = payload.get("embedding")
+                if emb:
+                    vec = np.array(emb, dtype=np.float32)
+                    self.last_embed_mode = f"ollama:{embed_model}"
+                    return vec / (np.linalg.norm(vec) + 1e-8)
+        except Exception:
+            pass
+        self.last_embed_mode = "offline_hash"
         seed = int(hashlib.sha256(text.lower().encode()).hexdigest()[:8], 16)
         vec = np.random.default_rng(seed).standard_normal(dim).astype(np.float32)
         return vec / (np.linalg.norm(vec) + 1e-8)
@@ -176,7 +198,17 @@ class UnifiedAurenSystem:
             "tools": self.tools.catalog(), "eyesight": self.eyesight.get_snapshot(), "sqlite": self.db.stats()
         }
 
+    def _log_turn_benchmark(self, t0: float, actr_hits: int):
+        elapsed_ms = round((time.perf_counter() - t0) * 1000.0, 2)
+        self.turn_latencies_ms.append(elapsed_ms)
+        self.bus.publish("benchmark.turn", "orchestrator", {
+            "latency_ms": elapsed_ms,
+            "embed_mode": self.last_embed_mode,
+            "actr_hits": actr_hits,
+        })
+
     def _respond(self, u: str) -> str:
+        t0 = time.perf_counter()
         recalled = self.memory.recall(u, top_k=2)
         actr_hits = self.recall_actr_memory(u, top_k=3)
         self.memory.store(f"User: {u}", kind="dialogue")
@@ -205,9 +237,11 @@ class UnifiedAurenSystem:
                     ans = (msg.content or "").strip()
                 self.memory.store(f"Auren: {ans}", kind="dialogue")
                 self.store_actr_memory(f"Auren: {ans}")
+                self._log_turn_benchmark(t0, len(actr_hits))
                 return ans
             except Exception:
                 pass
+        self._log_turn_benchmark(t0, len(actr_hits))
         top_ctx = recalled if recalled else "Baseline core active"
         return f"Semantic Recall: {str(top_ctx)[:120]}... | Commands: tools, recall <query>, vision, vision-window, scan-me, avatar-window, listen, telemetry, scrub <1-100>, self-scan, exit."
 
@@ -277,6 +311,11 @@ class UnifiedAurenSystem:
             rec = self.observer.observe_entity_step_by_step("KrypticKode007", "Human", "Male", "Adult", "Human-scale", f"eyes={snap['eyes_detected']}", f"faces={snap['face_count']}", "Optical scan")
             self.bus.publish("observer.scan", "vision", asdict(rec))
             print(json.dumps(asdict(rec), indent=2, default=str)); return True
+        if lc.startswith("stream "):
+            asyncio.run(self.barge_in_voice.speak_with_barge_in(c[7:])); return True
+        if lc == "bench":
+            avg_ms = round(sum(self.turn_latencies_ms) / len(self.turn_latencies_ms), 2) if self.turn_latencies_ms else 0.0
+            print(json.dumps({"turns": len(self.turn_latencies_ms), "avg_latency_ms": avg_ms, "embed_mode": self.last_embed_mode}, indent=2)); return True
         self._reply(self._respond(c)); return True
 
     def start(self):

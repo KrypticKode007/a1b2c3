@@ -35,6 +35,8 @@ class CognitiveMemoryStore:
 
         for mem_id, content, emb_blob, last_ts, access_count in rows:
             mem_vec = np.frombuffer(emb_blob, dtype=np.float32)
+            if mem_vec.shape != query_vec.shape:
+                continue
             sim = float(np.dot(query_vec, mem_vec) / (np.linalg.norm(query_vec) * np.linalg.norm(mem_vec) + 1e-8))
             hours_elapsed = max(0.0, (now - last_ts) / 3600.0)
             recency = math.exp(-decay_lambda * hours_elapsed)

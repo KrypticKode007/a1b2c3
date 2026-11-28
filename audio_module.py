@@ -74,3 +74,26 @@ class AudioSensoryEngine:
 
     def stop_wake_word(self):
         self._wake_running = False
+
+
+class StreamingBargeInController:
+    """Bridges AudioSensoryEngine mic detection with StreamingVoicePipeline barge-in."""
+    def __init__(self, sensory_engine, voice_pipeline):
+        self.sensory = sensory_engine
+        self.voice = voice_pipeline
+
+    async def speak_with_barge_in(self, prompt: str):
+        import asyncio
+        worker = asyncio.create_task(self.voice.tts_worker())
+        stream_task = asyncio.create_task(self.voice.stream_llm_to_tts(prompt))
+        try:
+            while not stream_task.done() or not self.voice.tts_queue.empty() or self.voice.is_speaking:
+                # Poll microphone energy/speech flag if available on sensory engine
+                if getattr(self.sensory, "speech_detected", False) and self.voice.is_speaking:
+                    await self.voice.interrupt_barge_in()
+                    break
+                await asyncio.sleep(0.08)
+        finally:
+            if not stream_task.done():
+                stream_task.cancel()
+            worker.cancel()
