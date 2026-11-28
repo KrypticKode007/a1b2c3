@@ -15,6 +15,8 @@
 - Hands-free continuous conversation loop: `hands-free`, `hands-free-off`
 - Vision-to-ACT-R episodic memory bridge: `vision-memory`
 
+- Floating pop-in/out living avatar head (macOS & Android): `popup` (or open `/avatar-popup`)
+
 ## MacBook Neo 8GB Compound AI & Self-Verification
 - Isolated Python test-time verifier: `verify <python_code>` (or tool `verify_python`)
 - Multi-format document & workspace indexer: `index-dir <path>` (or tool `index_workspace`) — indexes `.pdf` (page citations), `.docx`, `.csv` (row citations), `.md`, `.txt`, `.py`, `.json`, `.sh`

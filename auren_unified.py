@@ -368,6 +368,10 @@ class UnifiedAurenSystem:
             self.eyesight.stop(); print(self.eyesight.open_preview_window()); self.eyesight.start(); return True
         if lc == "avatar-window":
             print(self.avatar.open_avatar_window()); return True
+        if lc == "popup":
+            import subprocess
+            subprocess.Popen([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), "mac_popup_avatar.py")])
+            print("Launched floating Auren Living Avatar popup (/avatar-popup)."); return True
         if lc == "listen":
             heard = self.audio.listen_once(); print(f"Heard > {heard}")
             if heard and not heard.startswith("ERROR:"): self._reply(self._respond(heard))
