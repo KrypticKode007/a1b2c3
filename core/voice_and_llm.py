@@ -38,7 +38,7 @@ def ask_local_ollama(
         f"Relevant memories: [{mem_block}]. "
         f"Reply concisely in 1-2 sentences to: {clean_prompt}"
     )
-    body = json.dumps({"model": model, "prompt": full_prompt, "stream": False, "options": {"num_predict": 80}}).encode("utf-8")
+    body = json.dumps({"model": model, "prompt": full_prompt, "stream": False, "options": {"num_predict": 80}, "options": {"num_predict": 80}}).encode("utf-8")
     req = urllib.request.Request(
         url, data=body, headers={"Content-Type": "application/json"}, method="POST"
     )

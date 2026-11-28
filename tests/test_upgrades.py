@@ -24,6 +24,7 @@ def test_ollama_forge_mocked_generation(tmp_path: pathlib.Path, monkeypatch):
 def test_runtime_live_tilt_triggers_estop(tmp_path: pathlib.Path, monkeypatch):
     monkeypatch.setattr("core.runtime.LEDGER_PATH", tmp_path / "ledger.json")
     monkeypatch.setattr("core.runtime.ask_local_ollama", lambda p, m: "Mocked ok")
+    monkeypatch.setattr("core.runtime.ask_local_ollama", lambda p, m: "Mocked ok")
     monkeypatch.setattr("core.runtime.read_device_tilt", lambda: {"roll_deg": 48.0, "pitch_deg": 2.0})
     rt = AurenRuntime(enable_voice=False, enable_vision=False, use_live_sensors=True)
     res = rt.process_cycle({"text": "Move forward", "control_error": [1.0, 1.0], "control_error_dot": [0.0, 0.0]})
@@ -36,6 +37,7 @@ def test_overlay_bridge_endpoints(tmp_path, monkeypatch):
     from core.overlay_bridge import create_server
 
     monkeypatch.setattr("core.runtime.LEDGER_PATH", tmp_path / "ledger.json")
+    monkeypatch.setattr("core.runtime.ask_local_ollama", lambda p, m: "Mocked ok")
     monkeypatch.setattr("core.runtime.ask_local_ollama", lambda p, m: "Mocked ok")
     rt = AurenRuntime(enable_voice=False, enable_vision=False, use_live_sensors=False)
     srv = create_server(rt, host="127.0.0.1", port=0)
