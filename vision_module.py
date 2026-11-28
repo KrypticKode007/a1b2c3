@@ -89,3 +89,25 @@ class ContinuousEyesightEngine:
         data["daemon_status"] = self.status_msg
         data["buffer_frames"] = len(self.telemetry_ring)
         return data
+
+    def open_preview_window(self) -> str:
+        if sys.platform != "darwin" or not CV2_AVAILABLE:
+            return "Live camera window requires macOS + opencv-python."
+        cap = cv2.VideoCapture(self.camera_index)
+        if not cap.isOpened():
+            return "Camera unavailable."
+        fc = cv2.CascadeClassifier(cv2.data.haarcascades + "haarcascade_frontalface_default.xml")
+        try:
+            while True:
+                ok, frame = cap.read()
+                if not ok: break
+                gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
+                faces = fc.detectMultiScale(gray, 1.15, 5, minSize=(60, 60))
+                for (x, y, w, h) in faces:
+                    cv2.rectangle(frame, (x, y), (x+w, y+h), (65, 200, 255), 2)
+                cv2.putText(frame, f"AUREN OPTICS | Faces:{len(faces)} | Luma:{gray.mean():.1f} | Press Q", (16, 32), cv2.FONT_HERSHEY_SIMPLEX, 0.65, (65, 200, 255), 2)
+                cv2.imshow("Auren Continuous Eyesight HUD", frame)
+                if (cv2.waitKey(15) & 0xFF) in (ord("q"), 27): break
+        finally:
+            cap.release(); cv2.destroyAllWindows()
+        return "Eyesight HUD window closed."
