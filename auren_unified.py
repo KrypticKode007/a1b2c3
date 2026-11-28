@@ -466,7 +466,14 @@ if __name__ == "__main__":
                     body = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))) or "{}")
                     if self.path == "/api/action":
                         txt = str(body.get("text", "")).strip()
-                        res = {"action": "recall", "results": app.recall_actr_memory(txt, top_k=5)} if body.get("action") == "recall" else {"action": "ask", "reply": app._respond(txt)}
+                        if body.get("action") == "recall":
+                            res = {"action": "recall", "results": app.recall_actr_memory(txt, top_k=5)}
+                        else:
+                            reply_txt = app._respond(txt)
+                            import shutil, subprocess
+                            if shutil.which("termux-tts-speak"):
+                                subprocess.Popen(["termux-tts-speak", reply_txt])
+                            res = {"action": "ask", "reply": reply_txt}
                         return self._send(200, "application/json", json.dumps(res, default=str))
                     self._send(404, "application/json", '{"error":"not found"}')
             print("Auren Living Avatar Server (stdlib mode) running on http://127.0.0")
