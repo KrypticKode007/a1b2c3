@@ -1,5 +1,5 @@
 """
-Repo: a1b2c3 | Branch: v2.0-interactive-cli
+Repo: a1b2c3 | Branch: main
 Complete LifeBook Mathematical & Cognitive Formula Suite
 """
 
