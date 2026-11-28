@@ -6,7 +6,7 @@ class SessionReplayEngine:
         self.db_path = db_path
 
     def export_timeline(self, limit: int = 50) -> List[Dict[str, Any]]:
-        conn = sqlite3.connect(self.db_path)
+        conn = sqlite3.connect(self.db_path, check_same_thread=False)
         try:
             rows = conn.execute("SELECT id, ts, category, payload FROM events ORDER BY id ASC LIMIT ?", (limit,)).fetchall()
             return list(dict(id=r.__getitem__(0), ts=r.__getitem__(1), category=r.__getitem__(2), payload=json.loads(r.__getitem__(3))) for r in rows)

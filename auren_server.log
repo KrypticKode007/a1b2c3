@@ -1,0 +1,5 @@
+nohup: ignoring input
+Auren Living Avatar Server (stdlib mode) running on http://127.0.0
+::1 - - [28/Nov/2026 00:29:17] "GET /avatar-popup HTTP/1.1" 200 -
+::1 - - [28/Nov/2026 00:29:18] "GET /avatar HTTP/1.1" 200 -
+::1 - - [28/Nov/2026 00:29:42] "POST /api/action HTTP/1.1" 200 -

@@ -16,7 +16,7 @@ class MLXAdapterExporter:
 
         rows = []
         if os.path.exists(self.actr_db_path):
-            conn = sqlite3.connect(self.actr_db_path)
+            conn = sqlite3.connect(self.actr_db_path, check_same_thread=False)
             cur = conn.execute("SELECT content FROM memories ORDER BY access_count DESC, last_accessed_ts DESC LIMIT 200")
             rows = [r[0] for r in cur.fetchall() if r and r[0]]
             conn.close()

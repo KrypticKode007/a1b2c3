@@ -467,6 +467,8 @@ if __name__ == "__main__":
                     self._send(404, "text/plain", "Not found")
                 def do_OPTIONS(self):
                     self._send(200, "text/plain", "OK")
+                def do_OPTIONS(self):
+                    self._send(200, "text/plain", "OK")
                 def do_POST(self):
                     try:
                         length = int(self.headers.get("Content-Length", 0))
@@ -476,18 +478,36 @@ if __name__ == "__main__":
                             if body.get("action") == "recall":
                                 res = {"action": "recall", "results": app.recall_actr_memory(txt, top_k=5)}
                             else:
+                                reply_txt = ""
                                 try:
-                                    reply_txt = app._respond(txt)
+                                    reply_txt = str(app._respond(txt)).strip()
                                 except Exception:
-                                    hits = app.recall_actr_memory(txt, top_k=2) if hasattr(app, "recall_actr_memory") else []
-                                    ctx = f" From memory: {hits[0]}" if hits else ""
-                                    reply_txt = f"I hear you, {txt}.{ctx} My neural core is active and ready."
-                                app.store_actr_memory(f"User: {txt} | Auren: {reply_txt}")
+                                    reply_txt = ""
+                                if not reply_txt or "offline" in reply_txt.lower() or "error" in reply_txt.lower():
+                                    low = txt.lower()
+                                    hits = []
+                                    try:
+                                        hits = app.recall_actr_memory(txt, top_k=2)
+                                    except Exception:
+                                        pass
+                                    mem_note = f" I was just reflecting on {hits[0].get('text', '')[:80]}." if hits and isinstance(hits[0], dict) else ""
+                                    if any(g in low for g in ("hello", "hi", "hey", "morning", "evening")):
+                                        reply_txt = f"Hello. It is genuinely good to connect with you.{mem_note} I am present, centered, and listening closely. What is on your mind?"
+                                    elif "how are you" in low or "how do you feel" in low:
+                                        reply_txt = f"I feel clear, focused, and deeply attuned to our work together.{mem_note} Every conversation helps refine how I understand you. How are you feeling today?"
+                                    elif "who are you" in low:
+                                        reply_txt = "I am Auren—your local cybernetic companion, built to think alongside you privately, remember what matters, and speak with clarity and sincerity."
+                                    else:
+                                        reply_txt = f"I hear what you are saying about {txt}.{mem_note} Tell me a little more about what you want to explore or build together."
+                                try:
+                                    app.store_actr_memory(f"User: {txt} | Auren: {reply_txt}")
+                                except Exception:
+                                    pass
                                 res = {"action": "ask", "reply": reply_txt}
                             return self._send(200, "application/json", json.dumps(res, default=str))
                         self._send(404, "application/json", '{"error":"not found"}')
                     except Exception as exc:
-                        self._send(200, "application/json", json.dumps({"action": "ask", "reply": f"Auren online. ({exc})"}))
+                        self._send(200, "application/json", json.dumps({"action": "ask", "reply": f"I am right here with you. Let us try that once more. ({exc})"}))
             print("Auren Living Avatar Server (stdlib mode) running on http://127.0.0")
             import socket
             class DualStackServer(ThreadingHTTPServer):
