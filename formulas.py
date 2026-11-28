@@ -211,3 +211,21 @@ class AurenUnifiedFormula:
             prev_state.actuator_command = [0.0 for _ in prev_state.actuator_command]
             prev_state.health_ok = False
             return prev_state
+
+
+# Backward-compatible cognitive & observer helpers required by auren_unified.py --ci
+def shannon_entropy(probs: List[float]) -> float:
+    total = sum(p for p in probs if p > 0)
+    if total <= 0:
+        return 0.0
+    norm = [p / total for p in probs if p > 0]
+    return -sum(p * math.log2(p) for p in norm)
+
+
+def homeostatic_valence(energy: float, coherence: float, stress: float) -> float:
+    return round((0.5 * energy) + (0.5 * coherence) - (0.4 * stress), 4)
+
+
+def observer_snr_db(signal_power: float, noise_power: float) -> float:
+    ratio = max(signal_power, 1e-12) / max(noise_power, 1e-12)
+    return round(10.0 * math.log10(ratio), 4)
