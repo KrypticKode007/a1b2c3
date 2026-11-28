@@ -1,7 +1,6 @@
 import datetime
 import html
 import json
-import os
 import re
 import shutil
 import subprocess
@@ -12,34 +11,55 @@ from typing import Optional, Tuple
 
 UA = {"User-Agent": "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/126.0 Mobile Safari/537.36"}
 
+def _clean_sentences(text: str, max_chars: int = 320) -> str:
+    txt = re.sub(r"\s+", " ", html.unescape(text)).strip()
+    if len(txt) <= max_chars:
+        return txt
+    cut = txt[:max_chars]
+    last_dot = max(cut.rfind(". "), cut.rfind("! "), cut.rfind("? "))
+    return cut[:last_dot + 1].strip() if last_dot > 80 else cut.rstrip(" ,;:") + "."
+
 def web_lookup(query: str) -> Optional[str]:
-    clean = re.sub(r"^(what is|who is|where is|when is|why is|how does|how do|tell me about|search for|look up|find)\s+", "", query.strip(), flags=re.I).rstrip("?.! ")
-    if not clean:
+    clean = re.sub(
+        r"^(what is|what's|whats|who is|who's|where is|when is|when was|why is|why do|how does|how do|how many|tell me about|search for|look up|find|explain|define)\s+",
+        "",
+        query.strip(),
+        flags=re.I,
+    ).rstrip("?.! ")
+    if not clean or len(clean) < 2:
         return None
-    # 1. Try DuckDuckGo Instant Answer API
+
+    # 1. DuckDuckGo Instant Answer API
     try:
         url = "https://duckduckgo.com" + urllib.parse.quote(clean) + "&format=json&no_html=1&skip_disambig=1"
         req = urllib.request.Request(url, headers=UA)
         with urllib.request.urlopen(req, timeout=4.0) as resp:
             data = json.loads(resp.read().decode("utf-8", errors="ignore"))
-            abstract = (data.get("AbstractText") or data.get("Answer") or "").strip()
-            if abstract:
-                return abstract[:340]
+            ans = (data.get("AbstractText") or data.get("Answer") or data.get("Definition") or "").strip()
+            if ans:
+                return _clean_sentences(ans)
     except Exception:
         pass
-    # 2. Try Wikipedia REST Summary API
+
+    # 2. Wikipedia Search + Summary API (handles natural phrasing & typos)
     try:
-        slug = urllib.parse.quote(clean.title().replace(" ", "_"))
-        wurl = f"https://wikipedia.org{slug}"
-        req = urllib.request.Request(wurl, headers=UA)
+        surl = "https://wikipedia.org" + urllib.parse.quote(clean)
+        req = urllib.request.Request(surl, headers=UA)
         with urllib.request.urlopen(req, timeout=4.0) as resp:
-            wdata = json.loads(resp.read().decode("utf-8", errors="ignore"))
-            extract = (wdata.get("extract") or "").strip()
-            if extract and "may refer to:" not in extract:
-                return extract[:340]
+            sdata = json.loads(resp.read().decode("utf-8", errors="ignore"))
+            if isinstance(sdata, list) and len(sdata) >= 2 and sdata[1]:
+                title = urllib.parse.quote(str(sdata[1][0]).replace(" ", "_"))
+                wurl = f"https://wikipedia.org{title}"
+                wreq = urllib.request.Request(wurl, headers=UA)
+                with urllib.request.urlopen(wreq, timeout=4.0) as wresp:
+                    wdata = json.loads(wresp.read().decode("utf-8", errors="ignore"))
+                    extract = (wdata.get("extract") or "").strip()
+                    if extract and "may refer to:" not in extract:
+                        return _clean_sentences(extract)
     except Exception:
         pass
-    # 3. Fallback: DuckDuckGo Lite HTML search snippets
+
+    # 3. DuckDuckGo Lite Web Snippets
     try:
         lurl = "https://duckduckgo.com" + urllib.parse.quote(query.strip())
         req = urllib.request.Request(lurl, headers=UA)
@@ -49,10 +69,11 @@ def web_lookup(query: str) -> Optional[str]:
             for raw in snippets:
                 txt = re.sub(r"<[^>]+>", " ", html.unescape(raw))
                 txt = " ".join(txt.split()).strip()
-                if len(txt) > 35:
-                    return txt[:340]
+                if len(txt) > 35 and "..." not in txt[:15]:
+                    return _clean_sentences(txt)
     except Exception:
         pass
+
     return None
 
 def _parse_time_24h(text: str) -> Tuple[int, int, str]:
@@ -80,7 +101,7 @@ def _parse_time_24h(text: str) -> Tuple[int, int, str]:
 def set_system_alarm(text: str) -> str:
     hr, mn, label_time = _parse_time_24h(text)
     msg_match = re.search(r"(?:for|called|named|to)\s+(.+)$", text, flags=re.I)
-    label = msg_match.group(1).strip() if msg_match else "Auren Reminder"
+    label = msg_match.group(1).strip() if msg_match else "Reminder"
     if shutil.which("am"):
         subprocess.Popen([
             "am", "start", "--user", "0",
@@ -89,10 +110,10 @@ def set_system_alarm(text: str) -> str:
             "--ei", "android.intent.extra.alarm.MINUTES", str(mn),
             "--es", "android.intent.extra.alarm.MESSAGE", label,
         ], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        return f"I have set your alarm for {label_time} labeled {label}. Would you like me to set a backup reminder or schedule anything else around that time?"
+        return f"Done. I set an alarm for {label_time}."
     if sys.platform == "darwin":
         subprocess.Popen(["osascript", "-e", f'display notification "{label} at {label_time}" with title "Auren Alarm"'])
-    return f"I have scheduled your {label_time} alert for {label}. What else can I prepare for you?"
+    return f"Done. I set a {label_time} alert for {label}."
 
 def schedule_calendar_event(text: str) -> str:
     hr, mn, label_time = _parse_time_24h(text)
@@ -101,18 +122,16 @@ def schedule_calendar_event(text: str) -> str:
     start_dt = day.replace(hour=hr, minute=mn, second=0, microsecond=0)
     end_dt = start_dt + datetime.timedelta(hours=1)
     title = re.sub(r"\b(schedule|create|add|set|put|a|an|calendar|event|meeting|appointment|on my calendar|tomorrow|today|at|for|\d{1,2}(?::\d{2})?\s*(?:am|pm)?)\b", " ", text, flags=re.I)
-    title = " ".join(title.split()).strip(" .,-") or "Auren Scheduled Event"
-    begin_ms = int(start_dt.timestamp() * 1000)
-    end_ms = int(end_dt.timestamp() * 1000)
+    title = " ".join(title.split()).strip(" .,-") or "Scheduled Event"
     if shutil.which("am"):
         subprocess.Popen([
             "am", "start", "--user", "0",
             "-a", "android.intent.action.INSERT",
             "-t", "vnd.android.cursor.item/event",
             "--es", "title", title,
-            "--el", "beginTime", str(begin_ms),
-            "--el", "endTime", str(end_ms),
+            "--el", "beginTime", str(int(start_dt.timestamp() * 1000)),
+            "--el", "endTime", str(int(end_dt.timestamp() * 1000)),
         ], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         day_word = "tomorrow" if "tomorrow" in text.lower() else "today"
-        return f"I opened your calendar to schedule {title} for {day_word} at {label_time}. Shall I also set an alarm 15 minutes beforehand so you are ready?"
-    return f"I prepared your calendar event {title} at {label_time}. Would you like me to add notes or a reminder to it?"
+        return f"Got it. I opened your calendar to add {title} for {day_word} at {label_time}."
+    return f"Got it. I prepared {title} on your calendar for {label_time}."
