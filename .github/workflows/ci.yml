@@ -1,7 +1,8 @@
-name: Auren CI Verification
+name: Auren v4.0 Architecture CI
 on:
   push:
-    branches: [ main ]
+    branches:
+      - main
 jobs:
   verify:
     runs-on: ubuntu-latest
@@ -10,4 +11,5 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
+      - run: python3 -m unittest discover -s tests -v
       - run: python3 auren_unified.py --ci --no-voice --no-vision

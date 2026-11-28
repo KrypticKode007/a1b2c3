@@ -167,10 +167,10 @@ if __name__ == "__main__":
     enforce_macos_runtime()
     app = UnifiedAurenSystem(voice_enabled="--no-voice" not in sys.argv, vision_enabled="--no-vision" not in sys.argv)
     if "--ci" in sys.argv:
-        assert app.tools.invoke("self_audit")["ok"] is True
-        assert app.tools.invoke("eval_formulas")["ok"] is True
-assert len(app.memory.recall("Planet Earth", top_k=2)) >= 1
-assert app.bus.published_count >= 1
-print("CI Verification Passed: Unified Auren v4.0 World-Class Architecture verified.")
-else:
-app.start()
+        assert app.tools.invoke("self_audit").get("ok") is True
+        assert app.tools.invoke("eval_formulas").get("ok") is True
+        assert len(app.memory.recall("Planet Earth", top_k=2)) >= 1
+        assert app.bus.published_count >= 1
+        print("CI Verification Passed: Unified Auren v4.0 World-Class Architecture verified.")
+    else:
+        app.start()
