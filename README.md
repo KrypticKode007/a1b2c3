@@ -15,3 +15,9 @@ bash setup_macos_app.sh
 ```
 
 See **`COMMANDS.md`** for the complete CLI command reference.
+
+## v5.1.0 Cognitive Memory, Streaming Voice & Interactive HUD Upgrades
+- **ACT-R Cognitive Memory (`core/memory_ranker.py`):** Ranks SQLite memories via semantic similarity (`nomic-embed-text` via Ollama with offline fallback), exponential recency decay, and access frequency, feeding directly into dialogue and Graph-RAG (`core/neural_rag.py`).
+- **Low-Latency Streaming Audio & Silero VAD Barge-In (`core/audio_pipeline.py`, `audio_module.py`):** Supports sentence-buffered TTS (`stream`), real-time mic speech interruption (`vad-on`), and hands-free continuous conversation (`hands-free`).
+- **Vision-to-ACT-R Episodic Bridge (`vision-memory`):** Indexes camera state transitions into ACT-R memory with duplicate cooldown throttling.
+- **Interactive Web HUD (`web_hud.py`) & Pytest Evolution Gates (`tests/test_evolution_gate.py`):** Live browser console (`Recall`, `Ask`, `Stream Voice`) paired with CI-enforced rollback protection in `core/evolution_sandbox.py`.
