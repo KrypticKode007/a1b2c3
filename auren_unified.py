@@ -43,7 +43,7 @@ from core.mlx_trainer import MLXAdapterExporter
 import formulas
 
 def enforce_macos_runtime():
-    if "--ci" not in sys.argv and sys.platform != "darwin":
+    if "--ci" not in sys.argv and "--server" not in sys.argv and sys.platform != "darwin":
         print(f"RUNTIME BLOCKED: Auren v5.0 runs exclusively on macOS (detected {platform.system()}).")
         sys.exit(1)
 
@@ -436,5 +436,10 @@ if __name__ == "__main__":
         assert len(app.memory.recall("Planet Earth", top_k=2)) >= 1
         assert app.bus.published_count >= 1
         print("CI Verification Passed: Unified Auren v5.0 World-Class Architecture verified.")
+    elif "--server" in sys.argv:
+        import uvicorn
+        from web_hud import create_hud_app
+        print("Auren Living Avatar & HUD Server running on http://0.0.0")
+        uvicorn.run(create_hud_app(app), host="0.0.0.0", port=8765, log_level="info")
     else:
         app.start()

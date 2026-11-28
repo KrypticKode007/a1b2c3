@@ -2,6 +2,7 @@ import asyncio, base64, json, os, sys, threading
 from pathlib import Path
 from typing import Any
 from core.document_parser import parse_document
+from core.avatar_popup_ui import AVATAR_POPUP_HTML
 from core.license_manager import LicenseManager
 
 try:
@@ -50,6 +51,9 @@ def create_hud_app(auren_system: Any):
 
     @app.get("/")
     def index(): return HTMLResponse(HTML_PAGE)
+
+    @app.get("/avatar-popup")
+    def avatar_popup(): return HTMLResponse(AVATAR_POPUP_HTML)
 
     @app.get("/avatar")
     def avatar():
