@@ -57,7 +57,8 @@ def create_hud_app(auren_system: Any):
 
     @app.get("/avatar")
     def avatar():
-        p = auren_system.avatar.ensure_avatar_asset()
+        custom_p = os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets", "auren_avatar.png")
+        p = custom_p if os.path.exists(custom_p) else auren_system.avatar.ensure_avatar_asset()
         return FileResponse(p) if os.path.exists(p) else HTMLResponse("No avatar", status_code=404)
 
     @app.get("/api/telemetry")
