@@ -502,7 +502,8 @@ if __name__ == "__main__":
                             return self._send(200, "application/json", json.dumps(res, default=str))
                         self._send(404, "application/json", '{"error":"not found"}')
                     except Exception as exc:
-                        self._send(200, "application/json", json.dumps({"action": "ask", "reply": "I am right here with you. Tell me more.", "emotion": "serene"}))
+                        import traceback; traceback.print_exc()
+                        self._send(200, "application/json", json.dumps({"action": "ask", "reply": f"Let me recalibrate for a second: {exc}", "emotion": "serene"}))
             print("Auren Living Avatar Server (stdlib mode) running on http://127.0.0")
             import socket
             class DualStackServer(ThreadingHTTPServer):
