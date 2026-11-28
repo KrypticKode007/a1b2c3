@@ -453,8 +453,10 @@ if __name__ == "__main__":
             lm = LicenseManager()
             class FallbackHandler(BaseHTTPRequestHandler):
                 def _send(self, code, ctype, data):
-                    self.send_response(code); self.send_header("Content-Type", ctype); self.end_headers()
-                    self.wfile.write(data if isinstance(data, bytes) else data.encode("utf-8"))
+                    raw = data if isinstance(data, bytes) else data.encode("utf-8")
+                    self.send_response(code); self.send_header("Content-Type", ctype)
+                    self.send_header("Content-Length", str(len(raw))); self.send_header("Connection", "close")
+                    self.end_headers(); self.wfile.write(raw)
                 def do_GET(self):
                     if self.path in ("/", "/avatar-popup"): return self._send(200, "text/html", AVATAR_POPUP_HTML)
                     if self.path == "/avatar":
