@@ -31,14 +31,16 @@ class TestAurenArchitecture(unittest.TestCase):
         self.assertFalse(res.get("ok"))
 
     def test_full_orchestrator_ci(self):
-        app = UnifiedAurenSystem(voice_enabled=False, vision_enabled=False)
+        f1, p1 = tempfile.mkstemp(suffix=".db"); os.close(f1); f2, p2 = tempfile.mkstemp(suffix=".db"); os.close(f2)
+        app = UnifiedAurenSystem(voice_enabled=False, vision_enabled=False, db_path=p1, mem_path=p2)
         self.assertTrue(app.tools.invoke("self_audit").get("ok"))
-        self.assertTrue(app.tools.invoke("chronos_scrub", year=50).get("ok"))
+        self.assertTrue(app.tools.invoke("chronos_scrub", year=50).get("ok")); app.shutdown(); os.remove(p1); os.remove(p2)
 
 
     def test_autonomous_tool_schemas_and_hud(self):
         import web_hud
-        app = UnifiedAurenSystem(voice_enabled=False, vision_enabled=False)
+        f1, p1 = tempfile.mkstemp(suffix=".db"); os.close(f1); f2, p2 = tempfile.mkstemp(suffix=".db"); os.close(f2)
+        app = UnifiedAurenSystem(voice_enabled=False, vision_enabled=False, db_path=p1, mem_path=p2)
         schemas = app.tools.openai_schemas()
         self.assertTrue(len(schemas) >= 5)
         self.assertTrue(hasattr(web_hud, "launch_hud_background"))

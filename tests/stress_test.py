@@ -61,7 +61,8 @@ class TestAurenStress(unittest.TestCase):
         print(f"[STRESS 3] 500-step Kalman-PID final pos={pos:.4f} (target=1.0) | 50-object IoU permanence verified")
 
     def test_04_orchestrator_cli_fuzzing(self):
-        app = UnifiedAurenSystem(voice_enabled=False, vision_enabled=False)
+        f1, p1 = tempfile.mkstemp(suffix=".db"); os.close(f1); f2, p2 = tempfile.mkstemp(suffix=".db"); os.close(f2)
+        app = UnifiedAurenSystem(voice_enabled=False, vision_enabled=False, db_path=p1, mem_path=p2)
         fuzz_inputs = (
             "", "   ", "scrub -999", "scrub 99999", "scrub abc", "recall ", "recall Planet Earth",
             "tools", "formula", "qualia", "telemetry", "cognitive-bench", "replay", "self-scan",
@@ -74,7 +75,7 @@ class TestAurenStress(unittest.TestCase):
                 keep_going = app.handle_input(cmd)
                 self.assertTrue(keep_going)
         dt = (time.perf_counter() - t0) * 1000.0
-        app.shutdown()
+        app.shutdown(); os.remove(p1); os.remove(p2)
         print(f"[STRESS 4] 100 adversarial & malformed CLI commands survived in {dt:.1f} ms with zero crashes")
 
 if __name__ == "__main__":

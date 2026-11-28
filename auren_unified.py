@@ -35,11 +35,11 @@ def enforce_macos_runtime():
         sys.exit(1)
 
 class UnifiedAurenSystem:
-    def __init__(self, voice_enabled: bool = True, vision_enabled: bool = True):
+    def __init__(self, voice_enabled: bool = True, vision_enabled: bool = True, db_path: str = "auren_telemetry.db", mem_path: str = "auren_semantic_memory.db"):
         self.boot_time = time.time()
         self.bus = EventBus()
-        self.db = TelemetryDB()
-        self.memory = SemanticMemoryEngine()
+        self.db = TelemetryDB(db_path=db_path)
+        self.memory = SemanticMemoryEngine(db_path=mem_path)
         self.tools = ToolRegistry()
         self.bus.subscribe("*", lambda evt: self.db.log(evt.topic, {"source": evt.source, **evt.payload}))
 
@@ -60,7 +60,7 @@ class UnifiedAurenSystem:
             self.eyesight.start()
         self.audio = AudioSensoryEngine(voice_enabled=voice_enabled)
 
-        self.replay = SessionReplayEngine()
+        self.replay = SessionReplayEngine(db_path=db_path)
         self.fsm = MerkleStateMachine()
         self.fsm.transition("CALIBRATING")
         self.fsm.transition("ACTIVE")
@@ -154,7 +154,7 @@ class UnifiedAurenSystem:
             except Exception:
                 pass
         top_ctx = recalled if recalled else "Baseline core active"
-        return f"Semantic Recall: {top_ctx[:140]}... | Commands: tools, recall <query>, vision, vision-window, scan-me, avatar-window, listen, telemetry, scrub <1-100>, self-scan, exit."
+        return f"Semantic Recall: {str(top_ctx)[:120]}... | Commands: tools, recall <query>, vision, vision-window, scan-me, avatar-window, listen, telemetry, scrub <1-100>, self-scan, exit."
 
     def handle_input(self, raw: str) -> bool:
         c = raw.strip(); lc = c.lower()
