@@ -5,6 +5,7 @@ from typing import Any
 
 from core.runtime import AurenRuntime
 from core.termux_sensor_bridge import read_device_tilt
+from core.uart_bridge import find_serial_port
 
 HUD_HTML = """<!DOCTYPE html>
 <html>
@@ -12,20 +13,23 @@ HUD_HTML = """<!DOCTYPE html>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <style>
   body { margin:0; background:#0c0e14; color:#ffd54f; font-family:monospace; padding:10px; }
-  .orb { width:76px; height:76px; margin:6px auto; border-radius:50%;
+  .orb { width:68px; height:68px; margin:4px auto; border-radius:50%;
          background:radial-gradient(circle,#ffd54f 10%,#ff6f00 60%,#0c0e14 95%);
-         box-shadow:0 0 24px #ffd54f88; transition:transform 0.15s; }
+         box-shadow:0 0 22px #ffd54f88; transition:transform 0.15s; }
   .estop { background:radial-gradient(circle,#ff5252 15%,#b71c1c 70%,#0c0e14 95%) !important;
            box-shadow:0 0 28px #ff5252aa !important; }
-  .card { background:#151924; border:1px solid #ffd54f44; border-radius:10px; padding:8px; margin-top:7px; font-size:12px; }
-  .row { display:flex; gap:4px; margin-top:7px; }
-  input { flex:1; background:#1a1f2e; color:#fff; border:1px solid #ffd54f66; border-radius:6px; padding:6px; }
-  button { background:#ffd54f; color:#0c0e14; border:none; border-radius:6px; padding:6px 9px; font-weight:bold; }
+  .card { background:#151924; border:1px solid #ffd54f44; border-radius:9px; padding:7px; margin-top:6px; font-size:11px; }
+  .row { display:flex; gap:4px; margin-top:6px; }
+  input { flex:1; background:#1a1f2e; color:#fff; border:1px solid #ffd54f66; border-radius:6px; padding:6px; font-size:12px; }
+  button { background:#ffd54f; color:#0c0e14; border:none; border-radius:6px; padding:6px 8px; font-weight:bold; font-size:11px; }
+  .estop-btn { width:100%; margin-top:6px; background:#d32f2f; color:#fff; padding:8px; font-size:12px; }
+  .estop-armed { background:#2e7d32 !important; }
 </style>
 </head>
 <body>
   <div id="orb" class="orb"></div>
   <div id="status" class="card">Connecting to Auren Core...</div>
+  <button id="estopBtn" class="estop-btn" onclick="toggleEstop()">EMERGENCY STOP</button>
   <div class="row">
     <input id="cmd" placeholder="Ask or speak to Auren..." />
     <button onclick="startMic()">Mic</button>
@@ -33,14 +37,36 @@ HUD_HTML = """<!DOCTYPE html>
   </div>
   <div class="card"><label><input type="checkbox" id="tts" checked> Voice Output (TTS)</label></div>
   <div id="reply" class="card">Auren standing by.</div>
-  <div id="out" class="card">Telemetry ready.</div>
+  <div id="robo" class="card">UART: scanning | ROS2 Wi-Fi: UDP 8766</div>
 <script>
+let manualEstop = false;
 async function pollStatus(){
   try{
     const r = await fetch('/status'); const d = await r.json();
+    manualEstop = !!d.manual_estop;
+    updateEstopUI(manualEstop);
     document.getElementById('status').innerText =
-      `ONLINE | Roll: ${d.tilt.roll_deg}° Pitch: ${d.tilt.pitch_deg}°`;
+      `ONLINE | Roll: ${d.tilt.roll_deg}° Pitch: ${d.tilt.pitch_deg}° | UART: ${d.uart_port}`;
   }catch(e){ document.getElementById('status').innerText = 'Bridge offline'; }
+}
+function updateEstopUI(locked){
+  const btn = document.getElementById('estopBtn');
+  const orb = document.getElementById('orb');
+  if(locked){
+    orb.classList.add('estop'); btn.classList.add('estop-armed');
+    btn.innerText = 'E-STOP ENGAGED (TAP TO RESET)';
+  } else {
+    orb.classList.remove('estop'); btn.classList.remove('estop-armed');
+    btn.innerText = 'EMERGENCY STOP';
+  }
+}
+async function toggleEstop(){
+  manualEstop = !manualEstop;
+  const r = await fetch('/estop',{method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({engaged:manualEstop})});
+  const d = await r.json();
+  updateEstopUI(d.manual_estop);
+  document.getElementById('robo').innerText = `E-Stop: ${d.manual_estop} | COBS: ${d.uart_packet_hex}`;
 }
 function startMic(){
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -59,15 +85,14 @@ async function sendTick(){
   const r = await fetch('/tick',{method:'POST',headers:{'Content-Type':'application/json'},
     body:JSON.stringify({text:txt,speak:speak,control_error:[0.3,0.3],control_error_dot:[0.0,0.0]})});
   const d = await r.json();
-  const orb = document.getElementById('orb');
-  if(d.estop_engaged){ orb.classList.add('estop'); } else { orb.classList.remove('estop'); }
-  orb.style.transform = `scale(${1 + Math.min(0.25, d.utility_score * 0.2)})`;
+  updateEstopUI(d.estop_engaged);
+  document.getElementById('orb').style.transform = `scale(${1 + Math.min(0.25, d.utility_score * 0.2)})`;
   document.getElementById('reply').innerText = d.reply || 'Done.';
   if(speak && !d.tts_spoken && 'speechSynthesis' in window){
     window.speechSynthesis.speak(new SpeechSynthesisUtterance(d.reply));
   }
-  document.getElementById('out').innerText =
-    `Action: ${d.selected_action} | Utility: ${d.utility_score} | E-Stop: ${d.estop_engaged}`;
+  document.getElementById('robo').innerText =
+    `Act: ${d.selected_action} | U: ${d.utility_score} | ROS2: ${d.ros2_broadcast}\\nCOBS: ${d.uart_packet_hex}`;
 }
 setInterval(pollStatus, 2000); pollStatus();
 </script>
@@ -91,21 +116,31 @@ def create_server(runtime: AurenRuntime, host: str = "127.0.0.1", port: int = 87
             if self.path == "/":
                 self._send_bytes(200, HUD_HTML.encode("utf-8"), "text/html; charset=utf-8")
             elif self.path == "/status":
-                self._send_json(200, {"status": "online", "tilt": read_device_tilt()})
+                self._send_json(200, {
+                    "status": "online",
+                    "manual_estop": runtime.manual_estop,
+                    "uart_port": (find_serial_port() or "none") if runtime.use_live_sensors else "mock",
+                    "tilt": read_device_tilt() if runtime.use_live_sensors else {"roll_deg": 0.0, "pitch_deg": 0.0},
+                })
+            elif self.path == "/ros2":
+                self._send_json(200, runtime.last_ros2_packet or {"topic": "/auren/cmd_vel", "estop_engaged": runtime.manual_estop})
             else:
                 self._send_json(404, {"error": "not_found"})
 
         def do_POST(self) -> None:
-            if self.path != "/tick":
-                self._send_json(404, {"error": "not_found"})
-                return
             length = int(self.headers.get("Content-Length", "0"))
             raw = self.rfile.read(length).decode("utf-8") if length > 0 else "{}"
             try:
                 payload = json.loads(raw)
             except json.JSONDecodeError:
                 payload = {"text": raw}
-            self._send_json(200, runtime.process_cycle(payload))
+
+            if self.path == "/estop":
+                self._send_json(200, runtime.set_manual_estop(bool(payload.get("engaged", True))))
+            elif self.path == "/tick":
+                self._send_json(200, runtime.process_cycle(payload))
+            else:
+                self._send_json(404, {"error": "not_found"})
 
         def log_message(self, format: str, *args: Any) -> None:
             return
