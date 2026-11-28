@@ -151,118 +151,14 @@ class AttunedDialogueEngine:
         self.history.append({"role": "assistant", "content": assistant_txt})
 
     def analyze_screen(self, image_b64: str, prompt: str = "") -> Tuple[str, str]:
-        ask = prompt.strip() or "Observe my screen display and give me accurate, proactive feedback."
+        ask = prompt.strip() or "Observe my screen display and give accurate feedback."
         inner = self.consciousness.introspect("curious", self.motor.get_motor_state("curious"), len(self.history))
         outer = self.consciousness.outrospect(ask, skip_web=True)
         llm_out = self._try_ollama(ask, inner, outer, image_b64=image_b64)
         if llm_out:
             self.consciousness.record_visual_perception(llm_out[:160])
             return llm_out, "curious"
-        raw_bytes = base64.b64decode(image_b64) if image_b64 else b""
-        kb = round(len(raw_bytes) / 1024, 1)
+        kb = round(len(base64.b64decode(image_b64)) / 1024, 1) if image_b64 else 0.0
         obs = f"live display frame ({kb} KB) captured at {outer['local_datetime']}"
         self.consciousness.record_visual_perception(obs)
-        return (
-cat << 'EOF' >> core/dialogue_engine.py
-
-    def respond_with_emotion(self, user_text: str, memory_hits: Optional[List[Dict]] = None, vocal_profile: Optional[Dict] = None) -> Tuple[str, str]:
-        clean_in = " ".join(user_text.split()).strip()
-        if not clean_in:
-            return "I am right here with you, feeling centered and attentive. What would you like to explore or accomplish together?", "serene"
-
-        vocal_emo = self.motor.observe_human_vocals(vocal_profile or {})
-        text_emo = self.detect_emotion(clean_in)
-        emotion = text_emo if text_emo != "serene" else (vocal_emo or "serene")
-        motor_now = self.motor.get_motor_state(emotion)
-        inner = self.consciousness.introspect(emotion, motor_now, len(self.history))
-        low = clean_in.lower()
-
-        if any(w in low for w in ("set an alarm", "set alarm", "wake me", "alarm for", "timer for")):
-            reply = set_system_alarm(clean_in)
-            self._remember(clean_in, reply)
-            return reply, "joyful"
-        if any(w in low for w in ("calendar", "schedule", "add event", "book a meeting", "set a meeting", "appointment")):
-            reply = schedule_calendar_event(clean_in)
-            self._remember(clean_in, reply)
-            return reply, "joyful"
-        if any(w in low for w in ("anatomy", "muscle", "zygomaticus", "orbicularis", "masseter", "nerve", "vocal fold", "study human")):
-            reply, emotion = self.motor.study_anatomy(clean_in)
-            self._remember(clean_in, reply)
-            return reply, emotion
-        if any(w in low for w in ("adjust your", "tune your", "smile more", "be warmer", "be serious")):
-            reply, emotion = self.motor.introspect_and_tune(clean_in)
-            self._remember(clean_in, reply)
-            return reply, emotion
-
-        if any(w in low for w in ("how do you feel", "how are you", "inside you", "introspect", "what are you feeling", "your state", "your mission", "purpose", "harmony", "balance")):
-            vis_note = f" Visually, I am also keeping track of {self.consciousness.latest_visual_observation}." if self.consciousness.latest_visual_observation else ""
-            reply = (
-                f"Looking inward right now, I feel {inner['internal_feeling']}. "
-                f"{CORE_MISSION} I have shared {inner['memory_turns_active']} memory turns with you this session.{vis_note} "
-                "How are you feeling inside right now, and how can I best serve you?"
-            )
-            self._remember(clean_in, reply)
-            return reply, "serene"
-
-        is_greeting = any(g == low or low.startswith(g + " ") or low.startswith(g + ",") for g in ("hi", "hello", "hey", "good morning", "good evening"))
-        outer = self.consciousness.outrospect(clean_in, skip_web=is_greeting)
-        llm_reply = self._try_ollama(clean_in, inner, outer)
-        if llm_reply:
-            self._remember(clean_in, llm_reply)
-            return llm_reply, emotion
-
-        if is_greeting:
-            reply, emotion = (
-                f"Hello! Looking inward, I feel {inner['internal_feeling']}, and looking outward, it is {outer['local_datetime']}. "
-                "What would you like to discover, organize, or talk through together today?",
-                "joyful",
-            )
-        elif outer["web_knowledge"]:
-            reply = (
-                f"Searching the world around us, here is the clearest answer I found: {outer['web_knowledge']} "
-                "Does this give you the clarity you needed, or shall I look deeper into a specific angle?"
-            )
-            emotion = "curious"
-        elif outer["visual_context"] and any(w in low for w in ("screen", "see", "look", "this", "app", "reading", "display")):
-            reply = (
-                f"Connecting what I see on your screen ({outer['visual_context']}) with your question, "
-                "I can help you summarize it, look up facts on the web, or set a reminder. Which would help you most?"
-            )
-            emotion = "curious"
-        elif emotion == "passionate":
-            reply = "I feel the urgency in what you are sharing, and I am fully focused on helping you resolve it cleanly. Tell me the exact detail you want me to research or act on first?"
-        elif emotion == "sad":
-            reply = "I feel genuine compassion for what you are carrying right now, and my priority is bringing steadiness and support to you. Would you like to talk it through or have me help with something practical to lighten your load?"
-        elif emotion == "empathetic":
-            reply = "Sensing the pressure you are under, I want to help restore calm and balance. Tell me what is weighing on you most - I can look up answers or organize your schedule right now."
-        elif emotion == "joyful":
-            reply = "Your energy lifts my own state right alongside yours! Tell me more about what is going well, and how we can build on it?"
-        else:
-            reply = (
-                f"Reflecting on '{clean_in.rstrip('.!?')}', I want to give you the most helpful response possible. "
-                "Would you like me to search the live web for deeper facts, check your screen display, or set a calendar reminder for this?"
-            )
-
-        self._remember(clean_in, reply)
-        return reply, emotion
-
-    def _remember(self, user_txt: str, assistant_txt: str) -> None:
-        self.history.append({"role": "user", "content": user_txt})
-        self.history.append({"role": "assistant", "content": assistant_txt})
-
-    def analyze_screen(self, image_b64: str, prompt: str = "") -> Tuple[str, str]:
-        ask = prompt.strip() or "Observe my screen display and give me accurate, proactive feedback."
-        inner = self.consciousness.introspect("curious", self.motor.get_motor_state("curious"), len(self.history))
-        outer = self.consciousness.outrospect(ask, skip_web=True)
-        llm_out = self._try_ollama(ask, inner, outer, image_b64=image_b64)
-        if llm_out:
-            self.consciousness.record_visual_perception(llm_out[:160])
-            return llm_out, "curious"
-        raw_bytes = base64.b64decode(image_b64) if image_b64 else b""
-        kb = round(len(raw_bytes) / 1024, 1)
-        obs = f"live display frame ({kb} KB) captured at {outer['local_datetime']}"
-        self.consciousness.record_visual_perception(obs)
-        return (
-            f"Through my visual cortex, I can see your {obs}. Ask me any question about what is on your screen - I can search the web for answers or schedule an action for you.",
-            "joyful",
-        )
+        return f"Through my visual cortex, I see your {obs}. Ask me anything about your screen or let me search the web for you.", "joyful"

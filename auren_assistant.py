@@ -295,83 +295,83 @@ class AurenAssistant:
     st = self.current_state
     print("\n" + "-" * 68)
     print(f"[{self.name.upper()} | STATE: {st.emotion}]")
-        print(f"  Expression : {st.facial_expression}")
-        print(f"  Posture    : {st.body_language}")
-        print("-" * 68)
+    print(f"  Expression : {st.facial_expression}")
+    print(f"  Posture    : {st.body_language}")
+    print("-" * 68)
 
-        # Smooth typewriter text output
-        sys.stdout.write(f"{self.name}: ")
-        for char in reply:
+    # Smooth typewriter text output
+    sys.stdout.write(f"{self.name}: ")
+    for char in reply:
           sys.stdout.write(char)
           sys.stdout.flush()
           time.sleep(0.015)
-        print("\n")
+      print("\n")
 
-        # Speak aloud if TTS engine is active
-        self.voice.speak(reply, st)
+    # Speak aloud if TTS engine is active
+    self.voice.speak(reply, st)
 
-    def run(self):
-      print(
-          "===================================================================="
-      )
-      print(
-          "   AUREN — MULTIMODAL EXPRESSIVE AI ASSISTANT (TEXT + VOICE)       "
-          " "
-      )
-      print(
-          "===================================================================="
-      )
-      print(
-          "Voice Engine :"
-          f" {'ACTIVE (Spoken Audio)' if self.voice.enabled else 'TEXT-ONLY (Install pyttsx3 for voice)'}"
-      )
-      print(
-          "Brain Mode   :"
-          f" {'LIVE LLM API CONNECTED' if self.llm_client else 'LOCAL PERSONA ENGINE (Set OPENAI_API_KEY for full LLM)'}"
-      )
-      print(
-          "Commands     : Type anything to chat | 'voice on/off' | 'exit'\n"
-      )
+def run(self):
+  print(
+  "===================================================================="
+  )
+  print(
+  "   AUREN — MULTIMODAL EXPRESSIVE AI ASSISTANT (TEXT + VOICE)       "
+  " "
+  )
+  print(
+  "===================================================================="
+  )
+  print(
+  "Voice Engine :"
+  f" {'ACTIVE (Spoken Audio)' if self.voice.enabled else 'TEXT-ONLY (Install pyttsx3 for voice)'}"
+  )
+  print(
+  "Brain Mode   :"
+  f" {'LIVE LLM API CONNECTED' if self.llm_client else 'LOCAL PERSONA ENGINE (Set OPENAI_API_KEY for full LLM)'}"
+  )
+  print(
+  "Commands     : Type anything to chat | 'voice on/off' | 'exit'\n"
+  )
 
-      greeting = (
-          "Hello. I am Auren. I'm awake, attentive, and glad you're here. How"
-          " are you feeling today, and how can we bring a little more harmony"
-          " into your day?"
+  greeting = (
+  "Hello. I am Auren. I'm awake, attentive, and glad you're here. How"
+  " are you feeling today, and how can we bring a little more harmony"
+  " into your day?"
+  )
+  self.display_and_speak(greeting)
+
+  while True:
+try:
+  user_input = input("You > ").strip()
+  if not user_input:
+    continue
+  if user_input.lower() in ("exit", "quit"):
+    self.current_state = EXPRESSION_PALETTE["calm_warmth"]
+    self.display_and_speak(
+        "Take good care of yourself. I'll be right here whenever you"
+        " need a thoughtful conversation."
+    )
+    break
+  if user_input.lower() == "voice off":
+    self.voice.enabled = False
+    print("[SYSTEM] Spoken voice muted.\n")
+    continue
+  if user_input.lower() == "voice on":
+    if TTS_AVAILABLE:
+      self.voice.enabled = True
+      print("[SYSTEM] Spoken voice enabled.\n")
+    else:
+      print(
+          "[SYSTEM] Install 'pyttsx3' (pip install pyttsx3) to enable"
+          " spoken audio.\n"
       )
-      self.display_and_speak(greeting)
+    continue
 
-      while True:
-        try:
-          user_input = input("You > ").strip()
-          if not user_input:
-            continue
-          if user_input.lower() in ("exit", "quit"):
-            self.current_state = EXPRESSION_PALETTE["calm_warmth"]
-            self.display_and_speak(
-                "Take good care of yourself. I'll be right here whenever you"
-                " need a thoughtful conversation."
-            )
-            break
-          if user_input.lower() == "voice off":
-            self.voice.enabled = False
-            print("[SYSTEM] Spoken voice muted.\n")
-            continue
-          if user_input.lower() == "voice on":
-            if TTS_AVAILABLE:
-              self.voice.enabled = True
-              print("[SYSTEM] Spoken voice enabled.\n")
-            else:
-              print(
-                  "[SYSTEM] Install 'pyttsx3' (pip install pyttsx3) to enable"
-                  " spoken audio.\n"
-              )
-            continue
-
-          reply = self.respond(user_input)
-          self.display_and_speak(reply)
-        except (KeyboardInterrupt, EOFError):
-          print("\nSession ended.")
-          break
+  reply = self.respond(user_input)
+  self.display_and_speak(reply)
+except (KeyboardInterrupt, EOFError):
+  print("\nSession ended.")
+  break
 
 
 if __name__ == "__main__":

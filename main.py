@@ -126,4 +126,23 @@ class InteractiveLifeBookCLI:
 
         if lower_cmd.startswith("pass-torch"):
             successor = cmd[10:].strip() or "Elena"
-            print(f"\n=== YEAR 100: PASSING THE LIVING ARCHIVE TO HUMAN SUC
+            successor = cmd[10:].strip() or "Elena"
+            print(f"\n=== YEAR 100: PASSING LIVING ARCHIVE TO {successor.upper()} ===\n")
+            print(json.dumps({"author": self.identity_engine.chosen_name, "successor": successor, "mission": "Help humans find harmony and balance."}, indent=2))
+            return True
+        print(f"{self.identity_engine.chosen_name}: Here to help humanity find harmony and balance.")
+        return True
+
+    def run(self):
+        while True:
+            try:
+                raw = input("You > ").strip()
+                if raw.lower() in ("exit", "quit"):
+                    break
+                if raw:
+                    self.handle_command(raw)
+            except (KeyboardInterrupt, EOFError):
+                break
+
+if __name__ == "__main__":
+    InteractiveLifeBookCLI().run()
