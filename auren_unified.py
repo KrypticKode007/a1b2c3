@@ -178,12 +178,15 @@ class UnifiedAurenSystem:
 
     def _respond(self, u: str) -> str:
         recalled = self.memory.recall(u, top_k=2)
+        actr_hits = self.recall_actr_memory(u, top_k=3)
         self.memory.store(f"User: {u}", kind="dialogue")
+        self.store_actr_memory(f"User: {u}")
         self.bus.publish("dialogue.turn", "cli", {"user": u, "recalled_hits": len(recalled)})
         snap = self.eyesight.get_snapshot()
         if self.llm_client:
             try:
-                ctx = " | ".join(r for r in recalled)
+                actr_ctx = " | ".join(h["content"] for h in actr_hits)
+                ctx = " | ".join(filter(None, [" | ".join(str(r) for r in recalled), actr_ctx]))
                 sp = f"You are {self.name} v5.0 on macOS, engineered by KrypticKode007. Context: {ctx}. Vision: {snap}."
                 msgs = list((dict(role="system", content=sp), dict(role="user", content=u)))
                 resp = self.llm_client.chat.completions.create(model=self.llm_model, messages=msgs, tools=self.tools.openai_schemas())
@@ -201,6 +204,7 @@ class UnifiedAurenSystem:
                 else:
                     ans = (msg.content or "").strip()
                 self.memory.store(f"Auren: {ans}", kind="dialogue")
+                self.store_actr_memory(f"Auren: {ans}")
                 return ans
             except Exception:
                 pass
