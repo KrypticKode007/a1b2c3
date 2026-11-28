@@ -1,5 +1,5 @@
 import time
-from typing import Any, Dict, Tuple
+from typing import Any, Dict, Optional, Tuple
 
 ANATOMY_ATLAS: Dict[str, Dict[str, str]] = {
     "orbicularis_oris_bilabial": {
