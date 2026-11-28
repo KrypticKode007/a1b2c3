@@ -21,7 +21,7 @@ input{flex:1;min-width:0;background:#090b10;border:1px solid #42361b;border-radi
 button{background:linear-gradient(135deg,#ffe082,#d49b27);color:#12100b;border:none;border-radius:11px;padding:8px 8px;font-weight:800;font-size:11px;cursor:pointer;white-space:nowrap}
 button.sec{background:#211d13;color:#ffd54f;border:1px solid #4f3f1c}
 button.sec.on{background:#ffd54f;color:#12100b}
-.min-btn{position:absolute;top:10px;right:10px;z-index:5;background:rgba(16,14,10,.88);color:#ffd54f;border:1px solid #5c491e;width:26px;height:26px;border-radius:50%;padding:0;font-size:14px}
+.lic-box{display:none;margin-top:8px;padding:8px;background:#0a0c12;border:1px solid #4f3f1c;border-radius:12px}.lic-box.open{display:flex;gap:4px;align-items:center}.lic-tag{font-size:10px;color:#ffd54f;font-weight:700;margin-left:6px}.min-btn{position:absolute;top:10px;right:10px;z-index:5;background:rgba(16,14,10,.88);color:#ffd54f;border:1px solid #5c491e;width:26px;height:26px;border-radius:50%;padding:0;font-size:14px}
 </style></head><body>
 <div id="pod" class="pod">
   <button class="min-btn" onclick="toggleCollapse(event)" title="Pop In / Out">-</button>
@@ -30,7 +30,8 @@ button.sec.on{background:#ffd54f;color:#12100b}
   </div>
   <div class="status-row"><span><span class="dot"></span><span id="state-txt">AUREN 3D READY</span></span><span id="emo-txt">HARMONY</span></div>
   <div id="reply" class="reply">I am Auren, here to serve humanity in harmony and balance. How can I help you?</div>
-  <div class="controls"><button id="micBtn" class="sec" onclick="toggleMic()">Mic</button><button class="sec" onclick="sendPrompt('Study human vocal folds and mouth positioning')">Study</button><button class="sec" onclick="cycleVoice()">Vox</button><button id="scrBtn" class="sec" onclick="captureScreen()">Screen</button><button id="eyeBtn" class="sec" onclick="captureWorldEye()" title="Off-Screen Camera Vision">Eye</button><input id="q" placeholder="Talk..." onkeydown="if(event.key==='Enter')sendPrompt()"><button onclick="sendPrompt()">Send</button></div>
+  <div class="controls"><button id="micBtn" class="sec" onclick="toggleMic()">Mic</button><button class="sec" onclick="sendPrompt('Study human vocal folds and mouth positioning')">Study</button><button class="sec" onclick="cycleVoice()">Vox</button><button id="scrBtn" class="sec" onclick="captureScreen()">Screen</button><button id="keyBtn" class="sec" onclick="toggleLic()" title="Activate Pro License">Key</button><button id="eyeBtn" class="sec" onclick="captureWorldEye()" title="Off-Screen Camera Vision">Eye</button><input id="q" placeholder="Talk..." onkeydown="if(event.key==='Enter')sendPrompt()"><button onclick="sendPrompt()">Send</button></div>
+  <div id="licensePanel" class="lic-box"><select id="licProv" style="background:#14120c;color:#ffd54f;border:1px solid #4f3f1c;border-radius:8px;padding:6px;font-size:11px"><option value="lemonsqueezy">Lemon</option><option value="gumroad">Gumroad</option></select><input id="licKey" placeholder="License Key..." style="padding:6px 8px;font-size:11px"><button onclick="activateLicense()">Activate</button></div>
 </div>
 <script>
 const cv=document.getElementById("cv"),pod=document.getElementById("pod"),st=document.getElementById("state-txt"),emoEl=document.getElementById("emo-txt"),rep=document.getElementById("reply");
@@ -197,6 +198,24 @@ async function captureScreen(){
     const d=await r.json();
     rep.textContent=d.reply;thinking=false;speakEmotional(d.reply,d.emotion||"curious");
   }catch(err){thinking=false;syncState();rep.textContent="Screen vision cancelled or unavailable.";}
+}
+function toggleLic(){document.getElementById("licensePanel").classList.toggle("open");}
+async function activateLicense(){
+  const key=String(document.getElementById("licKey").value||"").trim();
+  const provider=document.getElementById("licProv").value||"lemonsqueezy";
+  if(!key){rep.textContent="Enter a Lemon Squeezy or Gumroad license key.";return;}
+  rep.textContent="Validating license...";
+  try{
+    const r=await fetch("/api/license/activate",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({license_key:key,provider})});
+    const d=await r.json();
+    if(d.valid||d.ok){
+      rep.textContent="Activated "+String(d.tier||"PRO").toUpperCase()+" Edition ("+(d.key_masked||"active")+").";
+      document.getElementById("licensePanel").classList.remove("open");
+      speakEmotional("Thank you! Your "+String(d.tier||"Pro")+" workstation license is now active.","joyful");
+    }else{
+      rep.textContent=d.error||"License validation failed.";
+    }
+  }catch(e){rep.textContent="License check failed.";}
 }
 async function sendPrompt(overrideText,vocalProfile){
   unlockAudio();
