@@ -26,16 +26,15 @@ button.sec.on{background:#ffd54f;color:#12100b}
 <div id="pod" class="pod">
   <button class="min-btn" onclick="toggleCollapse(event)" title="Pop In / Out">–</button>
   <div class="stage" onclick="if(document.getElementById('pod').classList.contains('collapsed'))toggleCollapse(event)">
-    <canvas id="cv" width="360" height="360"></canvas>
+    <canvas id="cv" width="512" height="512"></canvas>
   </div>
   <div class="status-row"><span><span class="dot"></span><span id="state-txt">ATTUNED STANDBY</span></span><span id="emo-txt">SERENE</span></div>
-  <div id="reply" class="reply">Tap Mic, See Screen, or speak below.</div>
+  <div id="reply" class="reply">Tap Mic, Screen, or speak below.</div>
   <div class="controls"><button id="micBtn" class="sec" onclick="toggleMic()">Mic</button><button id="scrBtn" class="sec" onclick="captureScreen()">Screen</button><input id="q" placeholder="Talk to Auren..." onkeydown="if(event.key==='Enter')sendPrompt()"><button onclick="sendPrompt()">Send</button></div>
 </div>
 <script>
-const cv=document.getElementById("cv"),ctx=cv.getContext("2d"),pod=document.getElementById("pod"),st=document.getElementById("state-txt"),emoEl=document.getElementById("emo-txt"),rep=document.getElementById("reply");
-const portrait=new Image();portrait.src="/avatar";
-let speaking=false,listening=false,thinking=false,emotion="serene",blink=0,nextBlink=125,t=0,audioUnlocked=false;
+const cv=document.getElementById("cv"),pod=document.getElementById("pod"),st=document.getElementById("state-txt"),emoEl=document.getElementById("emo-txt"),rep=document.getElementById("reply");
+let speaking=false,listening=false,thinking=false,emotion="serene",blinkAmt=0,nextBlink=130,t=0,audioUnlocked=false;
 let targetYaw=0,targetPitch=0,curYaw=0,curPitch=0,curJaw=0,curNod=0;
 let phonemeTimeline=[],speechStartMs=0,cachedVoices=[],screenStream=null;
 
@@ -47,14 +46,13 @@ function syncState(){
 }
 function toggleCollapse(e){e.stopPropagation();pod.classList.toggle("collapsed");document.querySelector(".min-btn").textContent=pod.classList.contains("collapsed")?"+":"–"}
 function unlockAudio(){if(audioUnlocked||!("speechSynthesis" in window))return;const u=new SpeechSynthesisUtterance("");window.speechSynthesis.speak(u);audioUnlocked=true}
-cv.addEventListener("pointermove",(e)=>{const r=cv.getBoundingClientRect();targetYaw=((e.clientX-r.left)/r.width-0.5)*16;targetPitch=((e.clientY-r.top)/r.height-0.5)*12});
+cv.addEventListener("pointermove",(e)=>{const r=cv.getBoundingClientRect();targetYaw=((e.clientX-r.left)/r.width-0.5)*1.4;targetPitch=((e.clientY-r.top)/r.height-0.5)*1.2});
 cv.addEventListener("pointerleave",()=>{targetYaw=0;targetPitch=0});
-
 function pickWarmFemaleVoice(){
   const vs=cachedVoices.length?cachedVoices:window.speechSynthesis.getVoices();
   const prefs=[/ava|allison|samantha|victoria|karen|moira|tessa|serena/i,/aria|jenny|sonia|libby|natasha|sara|emma/i,/google uk english female/i,/female|woman/i,/google us english/i,/en-gb|en_gb|en-us|en_us/i];
   for(const rx of prefs){const h=vs.find(v=>(rx.test(v.name)||rx.test(v.lang))&&!/male|daniel|david|alex|fred/i.test(v.name));if(h)return h}
-  return vs.find(v=>/en/i.test(v.lang))||vs||null;
+  return vs.find(v=>/en/i.test(v.lang))||vs[0]||null;
 }
 function buildPhonemeEnvelope(text){
   const f=[];
@@ -77,13 +75,13 @@ function speakEmotional(text,emo){
   const clauses=text.match(/[^.!?,;]+[.!?,;]*/g)||[text];
   const voice=pickWarmFemaleVoice();
   const emoProfile={
-    joyful:{p:1.18,r:1.05,varP:0.08},
-    passionate:{p:1.12,r:1.10,varP:0.10},
-    sad:{p:0.86,r:0.82,varP:-0.05},
-    empathetic:{p:0.95,r:0.88,varP:0.04},
-    curious:{p:1.10,r:0.98,varP:0.09},
-    serene:{p:1.02,r:0.94,varP:0.05}
-  }[emotion]||{p:1.02,r:0.94,varP:0.05};
+    joyful:{p:1.25,r:1.06,varP:0.10},
+    passionate:{p:1.18,r:1.13,varP:0.12},
+    sad:{p:0.82,r:0.79,varP:-0.07},
+    empathetic:{p:0.92,r:0.86,varP:0.06},
+    curious:{p:1.16,r:0.98,varP:0.11},
+    serene:{p:1.05,r:0.93,varP:0.06}
+  }[emotion]||{p:1.05,r:0.93,varP:0.06};
   let idx=0;
   function nextClause(){
     if(idx>=clauses.length){speaking=false;syncState();return}
@@ -91,11 +89,11 @@ function speakEmotional(text,emo){
     if(!part){nextClause();return}
     const u=new SpeechSynthesisUtterance(part);
     if(voice)u.voice=voice;
-    const waveShift=Math.sin(idx*1.7)*emoProfile.varP;
-    const qBoost=part.endsWith("?")?0.10:(part.endsWith("!")?0.06:0);
-    u.pitch=Math.max(0.7,Math.min(1.45,emoProfile.p+waveShift+qBoost));
-    u.rate=Math.max(0.75,Math.min(1.25,emoProfile.r+(part.endsWith("!")?0.05:0)));
-    u.onstart=()=>{if(!speaking){speaking=true;thinking=false;speechStartMs=performance.now();syncState()}curNod=emotion==="joyful"?3.2:2.0};
+    const waveShift=Math.sin(idx*1.8)*emoProfile.varP;
+    const qBoost=part.endsWith("?")?0.14:(part.endsWith("!")?0.09:0);
+    u.pitch=Math.max(0.65,Math.min(1.55,emoProfile.p+waveShift+qBoost));
+    u.rate=Math.max(0.72,Math.min(1.30,emoProfile.r+(part.endsWith("!")?0.06:0)));
+    u.onstart=()=>{if(!speaking){speaking=true;thinking=false;speechStartMs=performance.now();syncState()}curNod=emotion==="joyful"?0.25:0.15};
     u.onend=()=>setTimeout(nextClause,/[,;]$/.test(part)?85:175);
     u.onerror=()=>{speaking=false;syncState()};
     window.speechSynthesis.speak(u);
@@ -104,14 +102,12 @@ function speakEmotional(text,emo){
 }
 async function captureScreen(){
   unlockAudio();
-  if(!navigator.mediaDevices||!navigator.mediaDevices.getDisplayMedia){
-    rep.textContent="Screen share requires Chrome on Android/Desktop.";return;
-  }
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getDisplayMedia){rep.textContent="Screen share requires Chrome on Android/Desktop.";return}
   try{
     if(!screenStream){
       screenStream=await navigator.mediaDevices.getDisplayMedia({video:true});
       document.getElementById("scrBtn").classList.add("on");
-      screenStream.getVideoTracks().onended=()=>{screenStream=null;document.getElementById("scrBtn").classList.remove("on")};
+      screenStream.getVideoTracks()[0].onended=()=>{screenStream=null;document.getElementById("scrBtn").classList.remove("on")};
     }
     const vid=document.createElement("video");vid.srcObject=screenStream;await vid.play();
     const sc=document.createElement("canvas");sc.width=640;sc.height=Math.round(640*(vid.videoHeight/Math.max(1,vid.videoWidth)));
@@ -142,73 +138,98 @@ function toggleMic(){
   if(listening&&recog){recog.stop();return}
   recog=new SR();recog.lang="en-US";recog.interimResults=false;
   recog.onstart=()=>{listening=true;document.getElementById("micBtn").classList.add("on");syncState()};
-  recog.onresult=(e)=>{const spoken=e.results.transcript;rep.textContent="You: "+spoken;sendPrompt(spoken)};
+  recog.onresult=(e)=>{const spoken=e.results[0][0].transcript;rep.textContent="You: "+spoken;sendPrompt(spoken)};
   recog.onend=recog.onerror=()=>{listening=false;document.getElementById("micBtn").classList.remove("on");syncState()};
   recog.start();
 }
-function animateAvatar(){
+const gl=cv.getContext("webgl");
+const vsSrc="attribute vec2 p;varying vec2 vUv;void main(){vUv=vec2(p.x*0.5+0.5,0.5-p.y*0.5);gl_Position=vec4(p,0.0,1.0);}";
+const fsSrc=`precision mediump float;
+varying vec2 vUv;
+uniform sampler2D uTex;
+uniform vec2 uRot;
+uniform float uJaw;
+uniform float uBlink;
+uniform float uEnergy;
+void main(){
+  vec2 c=vUv-vec2(0.5,0.47);
+  float head=exp(-dot(c*vec2(3.4,2.5),c*vec2(3.4,2.5)));
+  vec2 nc=vUv-vec2(0.5,0.51);
+  float nose=exp(-dot(nc*vec2(15.0,8.5),nc*vec2(15.0,8.5)))*0.75;
+  float depth=clamp(head*0.85+nose,0.0,1.0);
+  vec2 uv=vUv-uRot*depth*0.055;
+  uv=(uv-0.5)*(0.96-uEnergy*0.015)+0.5;
+  float jawX=smoothstep(0.18,0.04,abs(uv.x-0.5));
+  float jawY=smoothstep(0.60,0.64,uv.y)*(1.0-smoothstep(0.75,0.84,uv.y));
+  float jawMask=jawX*jawY;
+  float mouthGap=0.0;
+  if(uJaw>0.02){
+    float openAmt=uJaw*0.032;
+    if(uv.y>0.614){
+      float distFromLip=uv.y-0.614;
+      if(distFromLip<openAmt*jawX){mouthGap=1.0;}
+      else{uv.y-=openAmt*jawMask;}
+    }
+  }
+  vec4 col=texture2D(uTex,clamp(uv,0.002,0.998));
+  if(mouthGap>0.5){
+    float glow=smoothstep(0.075,0.0,abs(uv.x-0.5));
+    col.rgb=mix(vec3(0.03,0.035,0.05),vec3(1.0,0.82,0.28),glow*(0.45+uEnergy*0.5));
+  }
+  vec2 eL=(uv-vec2(0.378,0.422))*vec2(1.0,1.6);
+  vec2 eR=(uv-vec2(0.622,0.422))*vec2(1.0,1.6);
+  float dL=length(eL), dR=length(eR);
+  float eyeGlow=(exp(-dL*dL*220.0)+exp(-dR*dR*220.0))*uEnergy*0.65;
+  col.rgb+=vec3(1.0,0.82,0.25)*eyeGlow;
+  if(uBlink>0.01){
+    float lidH=0.034*uBlink;
+    float inEyeL=step(abs(uv.x-0.378),0.055)*step(abs(uv.y-0.422),lidH);
+    float inEyeR=step(abs(uv.x-0.622),0.055)*step(abs(uv.y-0.422),lidH);
+    float lidMask=clamp(inEyeL+inEyeR,0.0,1.0);
+    col.rgb=mix(col.rgb,vec3(0.09,0.10,0.13),lidMask*0.92);
+  }
+  float auraMask=smoothstep(0.28,0.52,length(vUv-vec2(0.5,0.46)));
+  col.rgb+=vec3(1.0,0.78,0.20)*auraMask*uEnergy*0.22;
+  gl_FragColor=col;
+}`;
+function mkShader(type,src){const s=gl.createShader(type);gl.shaderSource(s,src);gl.compileShader(s);return s}
+const prog=gl.createProgram();
+gl.attachShader(prog,mkShader(gl.VERTEX_SHADER,vsSrc));
+gl.attachShader(prog,mkShader(gl.FRAGMENT_SHADER,fsSrc));
+gl.linkProgram(prog);gl.useProgram(prog);
+const buf=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,buf);
+gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,1,1]),gl.STATIC_DRAW);
+const loc=gl.getAttribLocation(prog,"p");gl.enableVertexAttribArray(loc);gl.vertexAttribPointer(loc,2,gl.FLOAT,false,0,0);
+const tex=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,tex);
+gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);
+gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
+const portrait=new Image();portrait.crossOrigin="anonymous";
+portrait.onload=()=>{gl.bindTexture(gl.TEXTURE_2D,tex);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,portrait)};
+portrait.src="/avatar";
+const uRot=gl.getUniformLocation(prog,"uRot"),uJaw=gl.getUniformLocation(prog,"uJaw"),uBlink=gl.getUniformLocation(prog,"uBlink"),uEnergy=gl.getUniformLocation(prog,"uEnergy");
+function renderLoop(){
   t+=0.04;curNod*=0.88;
-  let targetJaw=0,wave=0.07;
+  let targetJaw=0,energy=0.12;
   if(speaking&&phonemeTimeline.length>0){
     const fi=Math.floor((performance.now()-speechStartMs)/52);
     const amp=phonemeTimeline[fi%phonemeTimeline.length]||0;
-    wave=0.22+amp*0.78;targetJaw=amp*13;
-  }else if(listening){wave=0.28;targetJaw=0.4}
-  curJaw+=(targetJaw-curJaw)*0.38;
-
-  const autoX=speaking?Math.sin(t*1.15)*7.5:Math.sin(t*0.42)*4.5;
-  const autoY=speaking?Math.sin(t*2.1)*4.5:(listening?4:Math.cos(t*0.48)*3)+curNod;
+    energy=0.25+amp*0.75;targetJaw=amp;
+  }else if(listening){energy=0.35;targetJaw=0.04}
+  curJaw+=(targetJaw-curJaw)*0.36;
+  const autoX=speaking?Math.sin(t*1.1)*0.42:Math.sin(t*0.4)*0.24;
+  const autoY=speaking?Math.sin(t*2.0)*0.24:(listening?0.22:Math.cos(t*0.45)*0.16)+curNod;
   curYaw+=(targetYaw+autoX-curYaw)*0.10;
   curPitch+=(targetPitch+autoY-curPitch)*0.10;
-
-  ctx.clearRect(0,0,360,360);
-  if(portrait.complete&&portrait.naturalWidth>0){
-    // Layer 1: Outer head & radiant aura (opposite depth parallax)
-    ctx.save();
-    ctx.translate(180-curYaw*0.45,180-curPitch*0.35);
-    ctx.scale(1.06,1.06);
-    ctx.drawImage(portrait,-180,-180,360,360);
-    ctx.restore();
-
-    // Layer 2: 3D Mid-face (eyes, cheekbones, nose bridge move together in 3D space!)
-    const midX=curYaw*1.15, midY=curPitch*0.95;
-    ctx.save();
-    ctx.beginPath();ctx.ellipse(180+midX,176+midY,78,96,0,0,Math.PI*2);ctx.clip();
-    ctx.drawImage(portrait,-10+midX,-10+midY,380,380);
-    ctx.restore();
-
-    // Layer 3: Articulated 3D Lower Jaw & Chin (moves with mid-face + drops smoothly on phonemes)
-    const jawY=midY+curJaw;
-    ctx.save();
-    ctx.beginPath();ctx.ellipse(180+midX,244+jawY*0.6,52,44,0,0,Math.PI);ctx.clip();
-    ctx.fillStyle="#07080c";ctx.fillRect(126+midX,214+midY,108,16+curJaw);
-    ctx.drawImage(portrait,-10+midX,-10+jawY,380,380);
-    ctx.restore();
-    if(curJaw>0.5){
-      ctx.fillStyle="rgba(255,215,85,"+(0.38+wave*0.45)+")";
-      ctx.beginPath();ctx.ellipse(180+midX,228+midY+curJaw*0.38,20+wave*5,1.4+curJaw*0.36,0,0,Math.PI*2);ctx.fill();
-    }
-
-    // Exact aligned Gold Orb Eyes & Eyelids locked to Layer 2 coordinates
-    const eyes=[{x:135+midX,y:152+midY},{x:225+midX,y:152+midY}];
-    ctx.save();ctx.globalCompositeOperation="screen";
-    for(const pt of eyes){
-      const g=ctx.createRadialGradient(pt.x,pt.y,1,pt.x,pt.y,21+wave*13);
-      g.addColorStop(0,"rgba(255,250,215,"+(0.42+wave*0.48)+")");
-      g.addColorStop(0.45,"rgba(255,193,7,"+(0.22+wave*0.32)+")");
-      g.addColorStop(1,"rgba(255,179,0,0)");
-      ctx.fillStyle=g;ctx.beginPath();ctx.arc(pt.x,pt.y,21+wave*13,0,Math.PI*2);ctx.fill();
-    }
-    ctx.restore();
-
-    if(--nextBlink<=0){blink=6;nextBlink=125+Math.floor(Math.random()*115)}
-    if(blink>0){
-      blink--;const lid=Math.sin((blink/6)*Math.PI)*11;
-      ctx.fillStyle="rgba(18,20,27,0.92)";
-      for(const pt of eyes){ctx.beginPath();ctx.ellipse(pt.x,pt.y,21,lid,0,0,Math.PI*2);ctx.fill()}
-    }
-  }
-  requestAnimationFrame(animateAvatar);
+  if(--nextBlink<=0){blinkAmt=1.0;nextBlink=130+Math.floor(Math.random()*115)}
+  if(blinkAmt>0){blinkAmt=Math.max(0,blinkAmt-0.16)}
+  const lidCurve=Math.sin(blinkAmt*Math.PI);
+  gl.uniform2f(uRot,curYaw,curPitch);
+  gl.uniform1f(uJaw,curJaw);
+  gl.uniform1f(uBlink,lidCurve);
+  gl.uniform1f(uEnergy,energy);
+  gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
+  requestAnimationFrame(renderLoop);
 }
-animateAvatar();
+renderLoop();
 </script></body></html>"""
