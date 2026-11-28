@@ -1,7 +1,10 @@
+import asyncio
 import time
 import numpy as np
 import pytest
 from core.memory_ranker import CognitiveMemoryStore
+from core.audio_pipeline import StreamingVoicePipeline
+from audio_module import SileroVADMonitor
 
 GOLDEN_QUERIES = [
     {"query_vec": np.ones(384, dtype=np.float32), "expected_id": 1},
@@ -40,3 +43,40 @@ def test_memory_recall_accuracy(temp_memory_store):
             hits += 1
     recall = hits / len(GOLDEN_QUERIES)
     assert recall >= MIN_RECALL_AT_5, f"Recall@5 ({recall:.2f}) fell below baseline ({MIN_RECALL_AT_5})"
+
+def test_barge_in_queue_flush():
+    """Verifies interrupt_barge_in clears queued sentences immediately."""
+    async def _run():
+        pipe = StreamingVoicePipeline()
+        await pipe.tts_queue.put("Sentence one.")
+        await pipe.tts_queue.put("Sentence two.")
+        pipe.is_speaking = True
+        await pipe.interrupt_barge_in()
+        assert pipe.tts_queue.empty()
+        assert pipe.is_speaking is False
+    asyncio.run(_run())
+
+def test_vad_silence_vs_speech():
+    """Verifies SileroVADMonitor distinguishes silence from active speech frames."""
+    class DummySensory:
+        speech_detected = False
+    vad = SileroVADMonitor(DummySensory())
+    silence_score = vad.score_chunk(np.zeros(512, dtype=np.float32))
+    loud_score = vad.score_chunk(np.full(512, 0.25, dtype=np.float32))
+    assert loud_score > silence_score
+
+def test_unified_embed_and_benchmark_telemetry(tmp_path):
+    """Verifies offline embedding fallback and benchmark telemetry logging in CI."""
+    from auren_unified import UnifiedAurenSystem
+    app = UnifiedAurenSystem(
+        voice_enabled=False,
+        vision_enabled=False,
+        db_path=str(tmp_path / "tel.db"),
+        mem_path=str(tmp_path / "mem.db"),
+    )
+    vec = app._embed_text("Verify telemetry pipeline")
+    assert vec.shape == (384,)
+    reply = app._respond("Ping benchmark check")
+    assert isinstance(reply, str) and len(reply) > 0
+    assert len(app.turn_latencies_ms) == 1
+    app.shutdown()

@@ -97,3 +97,68 @@ class StreamingBargeInController:
             if not stream_task.done():
                 stream_task.cancel()
             worker.cancel()
+
+
+class SileroVADMonitor:
+    """Real-time Voice Activity Detector using Silero VAD (or RMS energy fallback)."""
+    def __init__(self, sensory_engine, threshold: float = 0.5, sample_rate: int = 16000):
+        self.sensory = sensory_engine
+        self.threshold = threshold
+        self.sample_rate = sample_rate
+        self.running = False
+        self._thread = None
+        self.model = None
+        self.backend = "rms_energy_fallback"
+
+        try:
+            import torch
+            self.torch = torch
+            self.model, _ = torch.hub.load(
+                repo_or_dir="snakers4/silero-vad",
+                model="silero_vad",
+                force_reload=False,
+                trust_repo=True
+            )
+            self.backend = "silero_vad"
+        except Exception:
+            self.torch = None
+
+    def score_chunk(self, pcm_float32) -> float:
+        """Returns speech probability (0.0 to 1.0) for a 512-sample audio frame."""
+        import numpy as np
+        arr = np.asarray(pcm_float32, dtype=np.float32).flatten()
+        if self.model is not None and self.torch is not None:
+            tensor = self.torch.from_numpy(arr)
+            with self.torch.no_grad():
+                return float(self.model(tensor, self.sample_rate).item())
+        rms = float(np.sqrt(np.mean(np.square(arr)) + 1e-12))
+        return min(1.0, rms * 10.0)
+
+    def start_background_mic(self):
+        """Continuously monitors macOS mic frames and flips sensory.speech_detected."""
+        import threading
+        try:
+            import sounddevice as sd
+        except ImportError:
+            return "sounddevice not installed; VAD passive."
+
+        if self.running:
+            return f"VAD already running ({self.backend})"
+        self.running = True
+
+        def _mic_loop():
+            def _callback(indata, frames, time_info, status):
+                prob = self.score_chunk(indata[:, 0])
+                self.sensory.speech_detected = prob >= self.threshold
+
+            with sd.InputStream(samplerate=self.sample_rate, channels=1, blocksize=512, callback=_callback):
+                while self.running:
+                    sd.sleep(50)
+
+        self._thread = threading.Thread(target=_mic_loop, daemon=True)
+        self._thread.start()
+        return f"VAD started ({self.backend})"
+
+    def stop(self):
+        self.running = False
+        self.sensory.speech_detected = False

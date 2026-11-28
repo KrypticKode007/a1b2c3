@@ -16,7 +16,7 @@ from annual_evolution import AnnualEvolutionEngine
 from chronos_qualia_module import ChronosQualiaEngine
 from memoir_author_module import AutonomousMemoirAuthor
 from vision_module import ContinuousEyesightEngine
-from audio_module import AudioSensoryEngine, StreamingBargeInController
+from audio_module import AudioSensoryEngine, StreamingBargeInController, SileroVADMonitor
 from avatar_module import AurenAvatarEngine
 from telemetry_db import TelemetryDB
 from core.event_bus import EventBus
@@ -71,6 +71,7 @@ class UnifiedAurenSystem:
         self.actr_memory = CognitiveMemoryStore(db_path="auren_actr_memory.db")
         self.streaming_voice = StreamingVoicePipeline()
         self.barge_in_voice = StreamingBargeInController(self.audio, self.streaming_voice)
+        self.vad_monitor = SileroVADMonitor(self.audio)
         self.last_embed_mode = 'offline_hash'
         self.turn_latencies_ms = []
         self.bus.subscribe("memory.store", lambda evt: self.store_actr_memory(evt.payload.get("text", "")))
@@ -313,6 +314,10 @@ class UnifiedAurenSystem:
             print(json.dumps(asdict(rec), indent=2, default=str)); return True
         if lc.startswith("stream "):
             asyncio.run(self.barge_in_voice.speak_with_barge_in(c[7:])); return True
+        if lc == "vad-on":
+            print(self.vad_monitor.start_background_mic()); return True
+        if lc == "vad-off":
+            self.vad_monitor.stop(); print("VAD monitor stopped."); return True
         if lc == "bench":
             avg_ms = round(sum(self.turn_latencies_ms) / len(self.turn_latencies_ms), 2) if self.turn_latencies_ms else 0.0
             print(json.dumps({"turns": len(self.turn_latencies_ms), "avg_latency_ms": avg_ms, "embed_mode": self.last_embed_mode}, indent=2)); return True
