@@ -26,3 +26,5 @@ echo "=== Downloading Latest Android Overlay APK ==="
 gh release download v5.4.0 --pattern "*.apk" --dir "$HOME/storage/downloads/" --clobber || true
 
 echo "Done! Install auren-overlay-v5.4.0.apk from your Android Downloads folder."
+
+pip install --upgrade websockets pyserial

@@ -29,31 +29,43 @@ def verify_ast_safety(code: str) -> None:
             raise SecurityError(f"Disallowed dunder attribute access: {node.attr}")
 
 
-def _sandbox_worker(code: str, func_name: str, payload: Dict[str, Any], q: mp.Queue) -> None:
+def _sandbox_worker(code: str, func_name: str, payload: Dict[str, Any], conn) -> None:
     try:
-        resource.setrlimit(resource.RLIMIT_CPU, (2, 2))
-        resource.setrlimit(resource.RLIMIT_AS, (96 * 1024 * 1024, 96 * 1024 * 1024))
-        resource.setrlimit(resource.RLIMIT_FSIZE, (0, 0))
+        try:
+            resource.setrlimit(resource.RLIMIT_CPU, (2, 2))
+            resource.setrlimit(resource.RLIMIT_DATA, (64 * 1024 * 1024, 64 * 1024 * 1024))
+            resource.setrlimit(resource.RLIMIT_FSIZE, (0, 0))
+        except (ValueError, OSError):
+            pass
+
         restricted_globals = {"__builtins__": SAFE_BUILTINS}
         local_ns: Dict[str, Any] = {}
         exec(compile(code, "<jit_forge>", "exec"), restricted_globals, local_ns)
         fn = local_ns.get(func_name)
         if not callable(fn):
             raise ValueError(f"Entry function '{func_name}' not found.")
-        q.put({"ok": True, "result": fn(**payload)})
+        conn.send({"ok": True, "result": fn(**payload)})
     except Exception as exc:
-        q.put({"ok": False, "error": f"{type(exc).__name__}: {exc}"})
+        conn.send({"ok": False, "error": f"{type(exc).__name__}: {exc}"})
+    finally:
+        conn.close()
 
 
 def execute_forged_tool(code: str, func_name: str = "run", payload: Dict[str, Any] = None, timeout_s: float = 2.5) -> Dict[str, Any]:
     verify_ast_safety(code)
     ctx = mp.get_context("fork")
-    q = ctx.Queue()
-    proc = ctx.Process(target=_sandbox_worker, args=(code, func_name, payload or {}, q))
+    parent_conn, child_conn = ctx.Pipe(duplex=False)
+    proc = ctx.Process(target=_sandbox_worker, args=(code, func_name, payload or {}, child_conn))
     proc.start()
+    child_conn.close()
     proc.join(timeout=timeout_s)
+
     if proc.is_alive():
         proc.terminate()
         proc.join()
+        parent_conn.close()
         return {"ok": False, "error": "SandboxTimeout: Exceeded execution window."}
-    return q.get() if not q.empty() else {"ok": False, "error": f"SandboxCrash: Exit code {proc.exitcode}"}
+
+    result = parent_conn.recv() if parent_conn.poll() else {"ok": False, "error": f"SandboxCrash: Exit code {proc.exitcode}"}
+    parent_conn.close()
+    return result
