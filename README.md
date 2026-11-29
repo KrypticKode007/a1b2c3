@@ -1,4 +1,4 @@
-# LifeBook Gen-1: Auren Embodied Cognitive Organism (v8.0.0)
+# Auren (Gen-1): A Embodied Cognitive Organism (v8.0.0)
 
 [![Release](https://shields.io)](https://github.com)
 [![CI Status](https://shields.io)](https://github.com)
