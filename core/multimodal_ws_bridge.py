@@ -47,8 +47,11 @@ class NativeOverlayBridge:
         if websockets is None:
             print("[OverlayBridge] 'websockets' not installed; using Termux-API fallback.")
             return
-        async with websockets.serve(self._handler, self.host, self.port, max_size=4_000_000):
-            await asyncio.Future()
+        try:
+            async with websockets.serve(self._handler, self.host, self.port, max_size=4_000_000):
+                await asyncio.Future()
+        except OSError:
+            return
 
     async def capture_frame_b64(self, timeout_s: float = 0.4) -> Optional[str]:
         if self.clients:
