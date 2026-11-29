@@ -4,12 +4,10 @@ import android.annotation.SuppressLint
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
-import android.app.Service
 import android.content.Intent
 import android.graphics.PixelFormat
 import android.graphics.drawable.GradientDrawable
 import android.os.Build
-import android.os.IBinder
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
@@ -22,8 +20,9 @@ import android.webkit.WebViewClient
 import android.widget.Button
 import android.widget.FrameLayout
 import android.widget.LinearLayout
+import androidx.lifecycle.LifecycleService
 
-class AurenOverlayService : Service() {
+class AurenOverlayService : LifecycleService() {
     private lateinit var wm: WindowManager
     private lateinit var container: FrameLayout
     private lateinit var podBox: LinearLayout
@@ -31,9 +30,8 @@ class AurenOverlayService : Service() {
     private lateinit var webView: WebView
     private lateinit var params: WindowManager.LayoutParams
     private lateinit var wsClient: AurenOverlayWsClient
+    private lateinit var cameraStreamer: AurenCameraStreamer
     private var expanded = true
-
-    override fun onBind(intent: Intent?): IBinder? = null
 
     @SuppressLint("SetJavaScriptEnabled", "ClickableViewAccessibility")
     override fun onCreate() {
@@ -42,9 +40,19 @@ class AurenOverlayService : Service() {
 
         wsClient = AurenOverlayWsClient(
             context = this,
-            wsUrl = "ws://127.0.0.1:8766"
+            wsUrl = "ws://127.0.0.1:8766",
+            onGrabFrameRequested = {
+                if (::cameraStreamer.isInitialized) cameraStreamer.requestImmediateFrame()
+            }
         )
         wsClient.start()
+
+        cameraStreamer = AurenCameraStreamer(
+            context = this,
+            lifecycleOwner = this,
+            onJpegReady = { jpegBytes -> wsClient.sendJpegFrame(jpegBytes) }
+        )
+        cameraStreamer.start()
 
         wm = getSystemService(WINDOW_SERVICE) as WindowManager
         val density = resources.displayMetrics.density
@@ -78,6 +86,13 @@ class AurenOverlayService : Service() {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.END
         }
+        val camBtn = Button(this).apply {
+            text = "SNAP"
+            textSize = 11f
+            setTextColor(0xFF80D8FF.toInt())
+            setBackgroundColor(0xFF1A1710.toInt())
+            setOnClickListener { cameraStreamer.requestImmediateFrame() }
+        }
         val estopBtn = Button(this).apply {
             text = "E-STOP"
             textSize = 11f
@@ -86,7 +101,7 @@ class AurenOverlayService : Service() {
             setOnClickListener { wsClient.sendManualEstop() }
         }
         val minBtn = Button(this).apply {
-            text = "Pop Out (Bubble)"
+            text = "Bubble"
             textSize = 11f
             setTextColor(0xFFFFD54F.toInt())
             setBackgroundColor(0xFF1A1710.toInt())
@@ -99,7 +114,7 @@ class AurenOverlayService : Service() {
             setBackgroundColor(0xFF1A1710.toInt())
             setOnClickListener { stopSelf() }
         }
-        topBar.addView(estopBtn); topBar.addView(minBtn); topBar.addView(closeBtn)
+        topBar.addView(camBtn); topBar.addView(estopBtn); topBar.addView(minBtn); topBar.addView(closeBtn)
 
         webView = WebView(this).apply {
             settings.javaScriptEnabled = true
@@ -188,14 +203,15 @@ class AurenOverlayService : Service() {
             getSystemService(NotificationManager::class.java).createNotificationChannel(ch)
         }
         val notif = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            Notification.Builder(this, chId).setContentTitle("Auren 3D v6.0.0 Active").setContentText("50Hz IMU + WS Bridge Connected").setSmallIcon(android.R.drawable.ic_btn_speak_now).build()
+            Notification.Builder(this, chId).setContentTitle("Auren 3D v6.0.1 Active").setContentText("CameraX + 50Hz IMU + WS Bridge").setSmallIcon(android.R.drawable.ic_btn_speak_now).build()
         } else Notification()
-        startForeground(600, notif)
+        startForeground(601, notif)
     }
 
     override fun onDestroy() {
-        super.onDestroy()
+        if (::cameraStreamer.isInitialized) cameraStreamer.stop()
         if (::wsClient.isInitialized) wsClient.stop()
         if (::container.isInitialized) wm.removeView(container)
+        super.onDestroy()
     }
 }
