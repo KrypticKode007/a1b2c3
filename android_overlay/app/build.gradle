@@ -9,8 +9,8 @@ android {
         applicationId "com.kryptickode.auren.overlay"
         minSdk 26
         targetSdk 34
-        versionCode 601
-        versionName "6.0.1"
+        versionCode 602
+        versionName "6.0.2"
     }
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17

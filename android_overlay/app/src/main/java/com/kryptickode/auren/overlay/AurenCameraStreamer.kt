@@ -24,9 +24,16 @@ class AurenCameraStreamer(
     private val grabRequested = AtomicBoolean(false)
     private var lastStreamMs = 0L
     private var provider: ProcessCameraProvider? = null
+    private var useFrontCamera = false
 
     fun requestImmediateFrame() {
         grabRequested.set(true)
+    }
+
+    fun flipCamera(): Boolean {
+        useFrontCamera = !useFrontCamera
+        bindCamera()
+        return useFrontCamera
     }
 
     fun start() {
@@ -36,34 +43,41 @@ class AurenCameraStreamer(
         val future = ProcessCameraProvider.getInstance(context)
         future.addListener({
             try {
-                val cameraProvider = future.get()
-                provider = cameraProvider
-
-                val analysis = ImageAnalysis.Builder()
-                    .setTargetResolution(Size(320, 240))
-                    .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
-                    .setOutputImageFormat(ImageAnalysis.OUTPUT_IMAGE_FORMAT_RGBA_8888)
-                    .build()
-
-                analysis.setAnalyzer(executor) { imageProxy ->
-                    processFrame(imageProxy)
-                }
-
-                cameraProvider.unbindAll()
-                cameraProvider.bindToLifecycle(
-                    lifecycleOwner,
-                    CameraSelector.DEFAULT_BACK_CAMERA,
-                    analysis
-                )
+                provider = future.get()
+                bindCamera()
             } catch (_: Exception) {}
         }, ContextCompat.getMainExecutor(context))
+    }
+
+    private fun bindCamera() {
+        val cameraProvider = provider ?: return
+        try {
+            val analysis = ImageAnalysis.Builder()
+                .setTargetResolution(Size(320, 240))
+                .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
+                .setOutputImageFormat(ImageAnalysis.OUTPUT_IMAGE_FORMAT_RGBA_8888)
+                .build()
+
+            analysis.setAnalyzer(executor) { imageProxy ->
+                processFrame(imageProxy)
+            }
+
+            val selector = if (useFrontCamera) {
+                CameraSelector.DEFAULT_FRONT_CAMERA
+            } else {
+                CameraSelector.DEFAULT_BACK_CAMERA
+            }
+
+            cameraProvider.unbindAll()
+            cameraProvider.bindToLifecycle(lifecycleOwner, selector, analysis)
+            grabRequested.set(true)
+        } catch (_: Exception) {}
     }
 
     private fun processFrame(image: ImageProxy) {
         try {
             val now = System.currentTimeMillis()
             val forced = grabRequested.getAndSet(false)
-            // Stream at ~2 FPS background heartbeat or immediately on grab_frame command
             if (!forced && (now - lastStreamMs) < 500L) return
             lastStreamMs = now
 

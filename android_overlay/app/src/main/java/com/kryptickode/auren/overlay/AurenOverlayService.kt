@@ -4,7 +4,6 @@ import android.annotation.SuppressLint
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
-import android.content.Intent
 import android.graphics.PixelFormat
 import android.graphics.drawable.GradientDrawable
 import android.os.Build
@@ -86,35 +85,45 @@ class AurenOverlayService : LifecycleService() {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.END
         }
+        val flipBtn = Button(this).apply {
+            text = "FLIP"
+            textSize = 10f
+            setTextColor(0xFFA5D6A7.toInt())
+            setBackgroundColor(0xFF1A1710.toInt())
+            setOnClickListener {
+                val isFront = cameraStreamer.flipCamera()
+                text = if (isFront) "FRONT" else "BACK"
+            }
+        }
         val camBtn = Button(this).apply {
             text = "SNAP"
-            textSize = 11f
+            textSize = 10f
             setTextColor(0xFF80D8FF.toInt())
             setBackgroundColor(0xFF1A1710.toInt())
             setOnClickListener { cameraStreamer.requestImmediateFrame() }
         }
         val estopBtn = Button(this).apply {
             text = "E-STOP"
-            textSize = 11f
+            textSize = 10f
             setTextColor(0xFFFFFFFF.toInt())
             setBackgroundColor(0xFFD32F2F.toInt())
             setOnClickListener { wsClient.sendManualEstop() }
         }
         val minBtn = Button(this).apply {
             text = "Bubble"
-            textSize = 11f
+            textSize = 10f
             setTextColor(0xFFFFD54F.toInt())
             setBackgroundColor(0xFF1A1710.toInt())
             setOnClickListener { toggleMode(false) }
         }
         val closeBtn = Button(this).apply {
             text = "X"
-            textSize = 11f
+            textSize = 10f
             setTextColor(0xFFFF8A80.toInt())
             setBackgroundColor(0xFF1A1710.toInt())
             setOnClickListener { stopSelf() }
         }
-        topBar.addView(camBtn); topBar.addView(estopBtn); topBar.addView(minBtn); topBar.addView(closeBtn)
+        topBar.addView(flipBtn); topBar.addView(camBtn); topBar.addView(estopBtn); topBar.addView(minBtn); topBar.addView(closeBtn)
 
         webView = WebView(this).apply {
             settings.javaScriptEnabled = true
@@ -203,9 +212,9 @@ class AurenOverlayService : LifecycleService() {
             getSystemService(NotificationManager::class.java).createNotificationChannel(ch)
         }
         val notif = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            Notification.Builder(this, chId).setContentTitle("Auren 3D v6.0.1 Active").setContentText("CameraX + 50Hz IMU + WS Bridge").setSmallIcon(android.R.drawable.ic_btn_speak_now).build()
+            Notification.Builder(this, chId).setContentTitle("Auren 3D v6.0.2 Active").setContentText("CameraX Flip + Vision + WS Bridge").setSmallIcon(android.R.drawable.ic_btn_speak_now).build()
         } else Notification()
-        startForeground(601, notif)
+        startForeground(602, notif)
     }
 
     override fun onDestroy() {
