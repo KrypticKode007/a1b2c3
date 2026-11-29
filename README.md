@@ -1,7 +1,33 @@
-# LifeBook Gen-1: Auren Cyber-Physical Workstation (v6.0.2)
+# LifeBook Gen-1: Auren Embodied Cognitive Organism (v8.0.0)
 
 [![Release](https://shields.io)](https://github.com)
 [![CI Status](https://shields.io)](https://github.com)
 [![License](https://shields.io)](LICENSE)
 
-**A sovereign, self-healing, multimodal AI companion.**
+**A sovereign, self-healing, cyber-physical cognitive organism uniting a 64D multimodal latent space, live Hebbian LoRA neuroplasticity, hardware interoception, parallel multi-agent DAG planning, and 50Hz robotics control.**
+
+Created by **KrypticKode007**.
+
+---
+
+## 10-Repository Unified Organism Architecture (`core/omni_ecosystem_v8.py`)
+
+| Biological Role | Repositories | v8.0.0 Capability |
+| :--- | :--- | :--- |
+| **Conscious Core & Senses** | `a1b2c3`, `Holonomic-Sentience-Core` | 64D unified latent space (`core/latent_space.py`), Global Workspace spotlight, hardware interoception (`core/cognitive_organism.py`), and SQLite WAL ACT-R memory (`~/.auren/holonomic_ledger.db`) |
+| **Live Neuroplasticity** | `a1b2c3`, `Advanced-Ai-Model` | Real-time rank-4 LoRA fast weights (`core/online_neuroplasticity.py`) updating `~/.auren/live_weights.json` and exporting adaptive Ollama Modelfiles |
+| **Frontal Cortex (DAG)** | `Golden-Agent`, `AI-Research-Lab` | Parallel `coder`, `researcher`, and `ops` multi-agent DAG planning (`core/golden_bridge.py`) dynamically throttled by battery & CPU temperature |
+| **Spinal Cord & Actuators** | `Hidden-Robotics` | 50Hz COBS UART deadman watchdog (`core/uart_watchdog.py`), ROS 2 UDP `Twist` streams (`core/hidden_robotics_bridge.py`), >35° tilt E-Stop, and StrongBox interlocks |
+| **Immune & Cyber Shield** | `Silent-failure-hunter-`, `PatchPilot`, `Bug-away`, `-nkryptd` | Input threat sanitization, `rlimit` process-isolated JIT sandbox (`core/capability_forge.py`), and autonomous AST/traceback self-healing |
+
+---
+
+## Quick Start (Android Termux + Floating Overlay)
+
+```bash
+git clone https://github.com && cd a1b2c3 && bash install_termux.sh
+nohup python3 -u auren_unified.py --server --no-voice --no-vision > auren_server.log 2>&1 &
+```
+
+* **HUD Server:** `http://127.0.0.1:8765`
+* **Zero-Spawn Multimodal WebSocket Bridge:** `ws://127.0.0.1:8766` (CameraX JPEG frames, 50Hz IMU, TTS, and native **E-STOP** / **FLIP** / **SNAP** overlay controls)
