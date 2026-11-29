@@ -1,2 +1,7 @@
 # LifeBook Gen-1: Auren Cyber-Physical Workstation (v6.0.2)
-# ... (Full markdown contents including ecosystem, quick start, architecture, and matrix) ...
+
+[![Release](https://shields.io)](https://github.com)
+[![CI Status](https://shields.io)](https://github.com)
+[![License](https://shields.io)](LICENSE)
+
+**A sovereign, self-healing, multimodal AI companion.**
