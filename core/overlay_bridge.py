@@ -35,19 +35,35 @@ HUD_HTML = """<!DOCTYPE html>
     <button onclick="startMic()">Mic</button>
     <button onclick="scanVision()">Cam</button>
     <button onclick="sendTick()">Send</button>
+    <button style="background:#4fc3f7;" onclick="sendTick(true)">Forge</button>
   </div>
   <div class="card"><label><input type="checkbox" id="tts" checked> Voice Output (TTS)</label></div>
   <div id="reply" class="card">Auren standing by.</div>
   <div id="robo" class="card">UART: scanning | ROS2 Wi-Fi: UDP 8766</div>
+  <div id="forge" class="card" style="display:none;border-color:#4fc3f7;color:#81d4fa;"></div>
 <script>
 let manualEstop = false;
+let liveRoll = 0.0;
+let livePitch = 0.0;
+let browserTiltActive = false;
+
+window.addEventListener('deviceorientation', (e) => {
+  if (e.gamma !== null && e.beta !== null) {
+    liveRoll = Number(e.gamma.toFixed(1));
+    livePitch = Number(e.beta.toFixed(1));
+    browserTiltActive = true;
+  }
+});
+
 async function pollStatus(){
   try{
     const r = await fetch('/status'); const d = await r.json();
     manualEstop = !!d.manual_estop;
     updateEstopUI(manualEstop);
+    const roll = browserTiltActive ? liveRoll : d.tilt.roll_deg;
+    const pitch = browserTiltActive ? livePitch : d.tilt.pitch_deg;
     document.getElementById('status').innerText =
-      `ONLINE | Roll: ${d.tilt.roll_deg}° Pitch: ${d.tilt.pitch_deg}° | UART: ${d.uart_port}`;
+      `ONLINE | Roll: ${roll}° Pitch: ${pitch}° | UART: ${d.uart_port}`;
   }catch(e){ document.getElementById('status').innerText = 'Bridge offline'; }
 }
 function updateEstopUI(locked){
@@ -69,7 +85,31 @@ async function toggleEstop(){
   updateEstopUI(d.manual_estop);
   document.getElementById('robo').innerText = `E-Stop: ${d.manual_estop} | COBS: ${d.uart_packet_hex}`;
 }
-function scanVision(){ document.getElementById('cmd').value = 'Vision snapshot'; sendTick(); }
+async function scanVision(){
+  const rep = document.getElementById('reply');
+  if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){
+    document.getElementById('cmd').value = 'Vision snapshot';
+    return sendTick();
+  }
+  try{
+    rep.innerText = 'Capturing camera frame...';
+    const cam = await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'}});
+    const vid = document.createElement('video');
+    vid.srcObject = cam; await vid.play();
+    const sc = document.createElement('canvas'); sc.width = 320; sc.height = 240;
+    sc.getContext('2d').drawImage(vid, 0, 0, 320, 240);
+    cam.getTracks().forEach(t => t.stop());
+    const b64 = sc.toDataURL('image/jpeg', 0.7);
+    const txt = document.getElementById('cmd').value || 'Vision snapshot';
+    const r = await fetch('/tick',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({text:txt,image_b64:b64,roll_deg:liveRoll,pitch_deg:livePitch})});
+    const d = await r.json();
+    rep.innerText = d.reply || 'Vision frame processed.';
+  }catch(e){
+    document.getElementById('cmd').value = 'Vision snapshot';
+    sendTick();
+  }
+}
 function startMic(){
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   if(!SR){ document.getElementById('reply').innerText = 'SpeechRecognition unavailable in WebView.'; return; }
@@ -81,11 +121,19 @@ function startMic(){
   };
   rec.start();
 }
-async function sendTick(){
+async function sendTick(forceForge=false){
   const txt = document.getElementById('cmd').value || 'Status check';
   const speak = document.getElementById('tts').checked;
   const r = await fetch('/tick',{method:'POST',headers:{'Content-Type':'application/json'},
-    body:JSON.stringify({text:txt,speak:speak,control_error:[0.3,0.3],control_error_dot:[0.0,0.0]})});
+    body:JSON.stringify({
+      text:txt,
+      speak:speak,
+      roll_deg:liveRoll,
+      pitch_deg:livePitch,
+      control_error:[0.3,0.3],
+      control_error_dot:[0.0,0.0],
+      ...(forceForge ? {actions:[{name:"idle",before:0.1,during:0.1,after:0.1,cost:0.5}]} : {})
+    })});
   const d = await r.json();
   updateEstopUI(d.estop_engaged);
   document.getElementById('orb').style.transform = `scale(${1 + Math.min(0.25, d.utility_score * 0.2)})`;
@@ -94,12 +142,18 @@ async function sendTick(){
     window.speechSynthesis.speak(new SpeechSynthesisUtterance(d.reply));
   }
   document.getElementById('robo').innerText =
-    `Act: ${d.selected_action} | U: ${d.utility_score} | ROS2: ${d.ros2_broadcast}\\nCOBS: ${d.uart_packet_hex}`;
+    `Act: ${d.selected_action} | U: ${d.utility_score} | ROS2: ${d.ros2_broadcast}\nCOBS: ${d.uart_packet_hex}`;
+  const fg = document.getElementById('forge');
+  if(d.forged_tool_output){ fg.style.display='block'; fg.innerText='FORGED TOOL: ' + JSON.stringify(d.forged_tool_output); } else { fg.style.display='none'; }
 }
 setInterval(pollStatus, 2000); pollStatus();
 </script>
 </body>
 </html>"""
+
+
+class ReusableHTTPServer(HTTPServer):
+    allow_reuse_address = True
 
 
 def create_server(runtime: AurenRuntime, host: str = "127.0.0.1", port: int = 8765) -> HTTPServer:
@@ -147,16 +201,17 @@ def create_server(runtime: AurenRuntime, host: str = "127.0.0.1", port: int = 87
         def log_message(self, format: str, *args: Any) -> None:
             return
 
-    return HTTPServer((host, port), OverlayHandler)
+    return ReusableHTTPServer((host, port), OverlayHandler)
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--host", default="127.0.0.1")
     parser.add_argument("--port", type=int, default=8765)
+    parser.add_argument("--mock", action="store_true", help="Disable hardware sensor/UART probing")
     args = parser.parse_args()
 
-    rt = AurenRuntime(enable_voice=True, enable_vision=False, use_live_sensors=True)
+    rt = AurenRuntime(enable_voice=True, enable_vision=False, use_live_sensors=not args.mock)
     srv = create_server(rt, host=args.host, port=args.port)
-    print(f"Auren Overlay Bridge listening on http://{args.host}:{args.port}")
+    print(f"Auren Overlay Bridge listening on http://{args.host}:{args.port} (mock={args.mock})")
     srv.serve_forever()

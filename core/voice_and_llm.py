@@ -24,7 +24,7 @@ def speak_text(text: str) -> bool:
 def ask_local_ollama(
     prompt: str,
     context_memories: List[str],
-    model: str = "qwen2.5:1.5b",
+    model: str = "qwen2.5:0.5b",
     url: str = "http://localhost:11434/api/generate",
 ) -> str:
     """Queries local Ollama with retrieved memories, falling back cleanly if offline."""
@@ -43,7 +43,7 @@ def ask_local_ollama(
         url, data=body, headers={"Content-Type": "application/json"}, method="POST"
     )
     try:
-        with urllib.request.urlopen(req, timeout=20.0) as resp:
+        with urllib.request.urlopen(req, timeout=60.0) as resp:
             data = json.loads(resp.read().decode("utf-8"))
             reply = str(data.get("response", "")).strip()
             if reply:

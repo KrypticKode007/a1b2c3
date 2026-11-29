@@ -89,13 +89,13 @@ class AttunedDialogueEngine:
         if outer.get("screen_context"):
             sys_prompt += f"Screen context: {outer['screen_context']} "
         user_msg: Dict[str, Any] = {"role": "user", "content": user_text}
-        model = "llama3.2-vision" if image_b64 else "llama3.2:1b"
+        model = "llama3.2-vision" if image_b64 else "qwen2.5:0.5b"
         if image_b64:
             user_msg["images"] = [image_b64]
         msgs = [{"role": "system", "content": sys_prompt}, *list(self.history), user_msg]
         payload = json.dumps({"model": model, "messages": msgs, "stream": False}).encode("utf-8")
         try:
-            req = urllib.request.Request("http://127.0.0", data=payload, headers={"Content-Type": "application/json"})
+            req = urllib.request.Request("http://localhost:11434/api/chat", data=payload, headers={"Content-Type": "application/json"})
             with urllib.request.urlopen(req, timeout=4.5) as resp:
                 out = json.loads(resp.read().decode("utf-8")).get("message", {}).get("content", "").strip()
                 if out:
