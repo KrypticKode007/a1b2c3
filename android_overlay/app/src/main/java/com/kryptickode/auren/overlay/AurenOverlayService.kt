@@ -30,6 +30,7 @@ class AurenOverlayService : Service() {
     private lateinit var bubbleBtn: Button
     private lateinit var webView: WebView
     private lateinit var params: WindowManager.LayoutParams
+    private lateinit var wsClient: AurenOverlayWsClient
     private var expanded = true
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -38,6 +39,13 @@ class AurenOverlayService : Service() {
     override fun onCreate() {
         super.onCreate()
         startForegroundNotification()
+
+        wsClient = AurenOverlayWsClient(
+            context = this,
+            wsUrl = "ws://127.0.0.1:8766"
+        )
+        wsClient.start()
+
         wm = getSystemService(WINDOW_SERVICE) as WindowManager
         val density = resources.displayMetrics.density
 
@@ -70,6 +78,13 @@ class AurenOverlayService : Service() {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.END
         }
+        val estopBtn = Button(this).apply {
+            text = "E-STOP"
+            textSize = 11f
+            setTextColor(0xFFFFFFFF.toInt())
+            setBackgroundColor(0xFFD32F2F.toInt())
+            setOnClickListener { wsClient.sendManualEstop() }
+        }
         val minBtn = Button(this).apply {
             text = "Pop Out (Bubble)"
             textSize = 11f
@@ -84,7 +99,7 @@ class AurenOverlayService : Service() {
             setBackgroundColor(0xFF1A1710.toInt())
             setOnClickListener { stopSelf() }
         }
-        topBar.addView(minBtn); topBar.addView(closeBtn)
+        topBar.addView(estopBtn); topBar.addView(minBtn); topBar.addView(closeBtn)
 
         webView = WebView(this).apply {
             settings.javaScriptEnabled = true
@@ -97,7 +112,7 @@ class AurenOverlayService : Service() {
                     request.grant(request.resources)
                 }
             }
-            loadUrl("http://127.0.0")
+            loadUrl("http://127.0.0.1:8765")
         }
 
         podBox.addView(topBar)
@@ -173,13 +188,14 @@ class AurenOverlayService : Service() {
             getSystemService(NotificationManager::class.java).createNotificationChannel(ch)
         }
         val notif = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            Notification.Builder(this, chId).setContentTitle("Auren 3D Active").setContentText("Floating over your screen").setSmallIcon(android.R.drawable.ic_btn_speak_now).build()
+            Notification.Builder(this, chId).setContentTitle("Auren 3D v6.0.0 Active").setContentText("50Hz IMU + WS Bridge Connected").setSmallIcon(android.R.drawable.ic_btn_speak_now).build()
         } else Notification()
-        startForeground(540, notif)
+        startForeground(600, notif)
     }
 
     override fun onDestroy() {
         super.onDestroy()
+        if (::wsClient.isInitialized) wsClient.stop()
         if (::container.isInitialized) wm.removeView(container)
     }
 }

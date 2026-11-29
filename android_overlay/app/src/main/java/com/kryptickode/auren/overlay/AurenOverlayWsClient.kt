@@ -1,4 +1,4 @@
-package com.kryptikkode007.auren.overlay
+package com.kryptickode.auren.overlay
 
 import android.content.Context
 import android.hardware.Sensor
