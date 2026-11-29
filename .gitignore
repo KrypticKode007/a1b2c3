@@ -11,3 +11,6 @@ modules/
 dist/
 *.log
 *.db
+*.bak
+dist_apk/
+core/forged_tools/forged_*.py
