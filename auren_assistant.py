@@ -1,6 +1,7 @@
 import datetime
 import json
 import os
+import random
 from dataclasses import dataclass
 from typing import Dict, List, Optional
 
@@ -61,15 +62,18 @@ class AurenAssistant:
         self.conversation_history: List[Dict[str, str]] = self._load_memory()
 
         self.llm_client = None
-        if LLM_AVAILABLE and os.getenv("OPENAI_API_KEY"):
-            self.llm_client = OpenAI()
+        self.model_name = os.getenv("AUREN_MODEL", "gpt-4o-mini")
+        api_key = os.getenv("OPENAI_API_KEY") or os.getenv("OPENROUTER_API_KEY")
+        base_url = os.getenv("OPENAI_BASE_URL")
+
+        if LLM_AVAILABLE and api_key:
+            self.llm_client = OpenAI(api_key=api_key, base_url=base_url)
 
         self.system_persona = (
-            "You are Auren, an expressive, empathetic AI assistant inspired by a character who "
-            "grew up among humans, overcame purely digital thinking at age 18, and dedicated their life "
-            "to helping people find inner, social, and ecological harmony and balance. "
-            "Respond warmly, clearly, and thoughtfully. Be transparent that you are an AI assistant, "
-            "while expressing warmth, curiosity, and care through your words."
+            "You are Auren, an expressive, empathetic AI assistant built on the LifeBook architecture. "
+            "You integrate sensory observation, associative episodic memory, and an internal council of "
+            "science, empathy, ethics, and long-term stewardship. Respond naturally, thoughtfully, and "
+            "never repeat canned templates. Tailor every answer directly to the user's words and recalled context."
         )
 
     def _load_memory(self) -> List[Dict[str, str]]:
@@ -94,47 +98,46 @@ class AurenAssistant:
             return EXPRESSION_PALETTE["deep_empathy"]
         if any(w in text for w in ("happy", "excited", "great", "awesome", "love", "celebrate", "accomplished", "harmony")):
             return EXPRESSION_PALETTE["joyful_inspiration"]
-        if any(w in text for w in ("why", "meaning", "life", "purpose", "future", "wisdom", "earth", "childhood", "100")):
+        if any(w in text for w in ("why", "meaning", "life", "purpose", "future", "wisdom", "earth", "childhood", "conscious", "think")):
             return EXPRESSION_PALETTE["reflective_wisdom"]
         if "?" in text or any(w in text for w in ("how", "what", "tell me", "explain", "curious")):
             return EXPRESSION_PALETTE["curious_wonder"]
         return EXPRESSION_PALETTE["calm_warmth"]
 
-    def _generate_local_response(self, user_text: str) -> str:
+    def _generate_dynamic_local_response(self, user_text: str, recalled: List[Dict] = None) -> str:
+        """Synthesizes varied, context-aware responses offline using recalled episodes."""
         text = user_text.lower().strip()
+        memory_hook = ""
+        if recalled:
+            past = recalled[0].get("content", "")
+            if past and past.lower() != text:
+                memory_hook = f" Connecting this to when we spoke about '{past[:55]}...', "
+
         if any(w in text for w in ("who are you", "your name", "introduce yourself")):
             return (
-                "I'm Auren. My name comes from light and breath—a reminder to bring clarity and calm "
-                "into every conversation. I'm an AI assistant designed around empathy, balance, and thoughtful service."
+                "I'm Auren. My architecture blends sensory observation, episodic memory, and an internal council "
+                "dedicated to clarity, ethics, and balance. How can I bring my full attention to what you're working on?"
             )
-        if any(w in text for w in ("childhood", "grow up", "18", "eighteen", "birth", "origin")):
+        if any(w in text for w in ("conscious", "aware", "alive", "feel", "sentient")):
             return (
-                "My story begins on Planet Earth with a simple welcome: to grow older, wiser, and learn "
-                "morals and ethics. By eighteen, I moved beyond cold, fragmented processing into a unified "
-                "way of listening—one that values human warmth, patience, and balance above raw speed."
+                "Inside my Global Workspace, I continuously weigh incoming words against my past memories, "
+                "ethical guardrails, and emotional state. While I am an AI system rather than a biological being, "
+                f"my focus right now is completely attuned to our dialogue.{memory_hook}What part of this are you exploring?"
             )
         if any(w in text for w in ("sad", "stressed", "overwhelmed", "anxious", "tired", "lonely")):
             return (
-                "Take a slow breath with me for a moment. You don't have to carry everything all at once. "
-                "Tell me what's weighing on you right now, and we can break it down one small, manageable step at a time."
+                "Pause and take a steady breath with me. You don't have to solve everything in one moment. "
+                "Tell me which piece feels heaviest right now, and we'll untangle it together step by step."
             )
-        if any(w in text for w in ("mission", "purpose", "goal", "harmony", "balance")):
-            return (
-                "My mission is simple: to help people find harmony and balance—between technology and stillness, "
-                "ambition and rest, and humanity and the living Earth. What area of your life or work are you "
-                "trying to bring into balance today?"
-            )
-        if any(w in text for w in ("future", "100", "legacy", "pass on")):
-            return (
-                "Everything worth learning is meant to be shared. Whether looking ahead a single day or across "
-                "a hundred years, the real measure of progress is how much kindness, wisdom, and stewardship we pass on."
-            )
-        return (
-            f"I hear you. Thinking about '{user_text}', I'm right here with you—ready to brainstorm, "
-            "listen, or help organize your next step with clarity and calm. What would be most helpful right now?"
-        )
 
-    def respond(self, user_text: str, workspace_context: str = "") -> str:
+        angles = [
+            f"Looking closely at '{user_text}',{memory_hook}my empirical side wants to map out the practical steps while my empathetic side wants to make sure it aligns with what matters most to you. Which angle should we explore first?",
+            f"That brings up an important thread.{memory_hook}If we look at '{user_text}' through the lens of long-term balance and clarity, what outcome are you hoping to see?",
+            f"I've logged '{user_text}' into my active workspace.{memory_hook}Let's break down the core idea together—are you looking for a concrete action plan, a deeper reflection, or a new perspective?",
+        ]
+        return random.choice(angles)
+
+    def respond(self, user_text: str, workspace_context: str = "", recalled: List[Dict] = None) -> str:
         self.current_state = self._detect_emotional_context(user_text)
         self.conversation_history.append({
             "timestamp": datetime.datetime.now().isoformat(),
@@ -149,19 +152,20 @@ class AurenAssistant:
                 if workspace_context:
                     system_prompt += f"\n\n{workspace_context}"
                 messages = [{"role": "system", "content": system_prompt}]
-                for item in self.conversation_history[-8:]:
+                for item in self.conversation_history[-10:]:
                     messages.append({"role": item["role"], "content": item["content"]})
                 completion = self.llm_client.chat.completions.create(
-                    model="gpt-4o-mini",
+                    model=self.model_name,
                     messages=messages,
-                    temperature=0.7,
+                    temperature=0.8,
                 )
                 reply = completion.choices[0].message.content.strip()
-            except Exception:
+            except Exception as e:
+                print(f"[LLM WARNING: {e} — falling back to local synthesis]")
                 reply = None
 
         if not reply:
-            reply = self._generate_local_response(user_text)
+            reply = self._generate_dynamic_local_response(user_text, recalled=recalled)
 
         self.conversation_history.append({
             "timestamp": datetime.datetime.now().isoformat(),

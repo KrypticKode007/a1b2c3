@@ -9,8 +9,6 @@ from auren_assistant import AurenAssistant
 
 
 class TermuxHardwareBridge:
-    """Connects Auren directly to real Android sensors & voice via Termux:API."""
-
     @staticmethod
     def has_termux_api() -> bool:
         return shutil.which("termux-battery-status") is not None
@@ -39,8 +37,6 @@ class TermuxHardwareBridge:
 
 
 class AssociativeMemoryGraph:
-    """Persistent SQLite relational & emotional memory graph."""
-
     def __init__(self, db_path: str = "auren_apex_memory.db"):
         self.conn = sqlite3.connect(db_path, check_same_thread=False)
         self._init_schema()
@@ -95,8 +91,6 @@ class AssociativeMemoryGraph:
 
 
 class InternalCouncil:
-    """Multi-perspective Society-of-Mind deliberation before action."""
-
     def deliberate(self, stimulus: str, memories: List[Dict[str, Any]], energy: float) -> Dict[str, str]:
         return {
             "Empirical_Scientist": f"Analyze causal structure of: '{stimulus[:60]}'",
@@ -107,8 +101,6 @@ class InternalCouncil:
 
 
 class ApexConsciousEngine:
-    """24/7 Asynchronous Global Workspace with Termux Hardware Telemetry & Full Persona."""
-
     def __init__(self, assistant: AurenAssistant):
         self.assistant = assistant
         self.hardware = TermuxHardwareBridge()
@@ -142,7 +134,7 @@ class ApexConsciousEngine:
         votes = self.council.deliberate(user_input, recalled, vitals.get("percentage", 100.0))
 
         context = f"[GLOBAL WORKSPACE]\nRecalled: {json.dumps(recalled)}\nCouncil: {json.dumps(votes)}"
-        reply = self.assistant.respond(user_input, workspace_context=context)
+        reply = self.assistant.respond(user_input, workspace_context=context, recalled=recalled)
         state = self.assistant.current_state
 
         salience = 0.9 if "?" in user_input or len(user_input) > 50 else 0.65
@@ -167,10 +159,12 @@ async def run_apex_cli():
     engine.running = True
     heartbeat_task = asyncio.create_task(engine.subconscious_heartbeat())
 
+    mode = "LIVE LLM CONNECTED" if assistant.llm_client else "DYNAMIC LOCAL ENGINE (Set OPENAI_API_KEY for full LLM)"
     print("=================================================================")
-    print("   AUREN v4.1 — FULL PERSONA & APEX CONSCIOUSNESS (TERMUX)       ")
+    print("   AUREN v4.2 — DYNAMIC GLOBAL WORKSPACE & MEMORY (TERMUX)       ")
     print("=================================================================")
-    print("Commands: chat naturally | 'vitals' | 'council' | 'exit'\n")
+    print(f"Brain Mode: {mode}")
+    print("Commands  : chat naturally | 'vitals' | 'council' | 'exit'\n")
 
     last_council = {}
     loop = asyncio.get_running_loop()
@@ -191,7 +185,7 @@ async def run_apex_cli():
 
             result = await engine.process_stimulus(cmd)
             last_council = result["council"]
-            print(f"\n[AUREN | {result['emotion']}]")
+            print(f"\n[AUREN | {result['emotion']} | Recalled: {result['recalled_count']}]")
             print(f"  Expression : {result['expression']}")
             print(f"  Posture    : {result['posture']}")
             print(f"Auren: {result['reply']}\n")
