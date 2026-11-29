@@ -13,6 +13,7 @@ from formulas import (
     homeostatic_valence,
     shannon_entropy,
 )
+from core.v6_runtime_adapter import AurenV6Runtime
 
 
 class OmniNervousSystem:
@@ -27,6 +28,8 @@ class OmniNervousSystem:
         self.formula = formula or AurenUnifiedFormula()
         self.state = SystemState()
         self.action_registry: Dict[str, Callable[[Dict[str, Any]], Any]] = {}
+        self.v6 = AurenV6Runtime()
+        self.v6.boot()
 
     def register_action(self, name: str, fn: Callable[[Dict[str, Any]], Any]) -> None:
         self.action_registry[name] = fn

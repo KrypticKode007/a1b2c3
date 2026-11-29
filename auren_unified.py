@@ -42,6 +42,16 @@ from core.specialist_router import SpecialistModelRouter
 from core.mlx_trainer import MLXAdapterExporter
 import formulas
 
+# --- AUREN v6.0.0 RUNTIME HOOK ---
+try:
+    from core.v6_runtime_adapter import AurenV6Runtime as _AurenV6Runtime
+    v6_runtime = _AurenV6Runtime()
+    v6_runtime.boot()
+except Exception as _v6_err:
+    v6_runtime = None
+    print(f'[Auren v6.0.0 Hook Warning] {_v6_err}')
+# --- END AUREN v6.0.0 HOOK ---
+
 def enforce_macos_runtime():
     if "--ci" not in sys.argv and "--server" not in sys.argv and sys.platform != "darwin":
         print(f"RUNTIME BLOCKED: Auren v5.0 runs exclusively on macOS (detected {platform.system()}).")
