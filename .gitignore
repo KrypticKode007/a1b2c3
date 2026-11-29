@@ -10,3 +10,4 @@ mlx_data/
 modules/
 dist/
 *.log
+*.db
