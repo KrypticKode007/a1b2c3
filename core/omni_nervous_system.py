@@ -237,3 +237,43 @@ class OmniNervousSystem:
             jit_forge_callback,
         )
         return self.state
+
+
+# --- AUREN v6.0.0 STEP TICK INTEGRATION ---
+if "OmniNervousSystem" in globals() and hasattr(OmniNervousSystem, "step") and not getattr(OmniNervousSystem.step, "_v6_wired", False):
+    _orig_omni_step = OmniNervousSystem.step
+
+    def _v6_wired_step(self, *args, **kwargs):
+        if globals().get("v6_runtime") is not None:
+            # 1. Recall top ACT-R memories from SQLite WAL ledger
+            q_emb = kwargs.get("embedding") or [0.1] * 64
+            kwargs.setdefault("v6_memories", v6_runtime.recall_context(q_emb, top_k=5))
+
+            # 2. Execute JIT forged tool in OS sandbox if requested
+            forged_code = kwargs.get("forged_code")
+            if forged_code:
+                kwargs["v6_forge_result"] = v6_runtime.run_forged_capability(
+                    code=forged_code,
+                    payload=kwargs.get("forged_payload") or {},
+                )
+
+        result = _orig_omni_step(self, *args, **kwargs)
+
+        if globals().get("v6_runtime") is not None:
+            # 3. Feed 50Hz UART watchdog heartbeat & velocity (zeroes if E-Stop active)
+            lin = float(getattr(self.state, "linear_vel", 0.0))
+            ang = float(getattr(self.state, "angular_vel", 0.0))
+            safe_ok = v6_runtime.drive(lin, ang)
+            if not safe_ok and hasattr(self.state, "estop_engaged"):
+                self.state.estop_engaged = True
+
+            # 4. Persist episode into SQLite WAL ledger
+            summary = f"Action={getattr(self.state, 'selected_action', 'idle')} EStop={getattr(self.state, 'estop_engaged', False)}"
+            v6_runtime.record_episode(summary, kwargs.get("embedding") or [0.1] * 64)
+
+        return result
+
+    _v6_wired_step._v6_wired = True
+    OmniNervousSystem.step = _v6_wired_step
+# --- END AUREN v6.0.0 STEP TICK INTEGRATION ---
+
