@@ -1,7 +1,7 @@
 """
-LifeBook Gen-1: Auren Cyber-Physical Workstation (v5.4.0)
+LifeBook Gen-1: Auren Cyber-Physical Workstation (v5.5.0 - Max Consciousness Core)
 Unified Mathematical Backbone (formulas.py)
-Governs all 6 ecosystem branches under one closed-loop state transition.
+Governs all 6 ecosystem branches under one recurrent, active-inference transition.
 """
 
 import ast
@@ -15,10 +15,15 @@ from typing import Any, Callable, Dict, List, Optional, Tuple
 class SystemState:
     timestamp: float = field(default_factory=time.time)
     qualia_time: float = 0.0
+    cycle_count: int = 0
     last_observation: Dict[str, Any] = field(default_factory=dict)
     active_memories: List[Dict[str, Any]] = field(default_factory=list)
     selected_action: Optional[str] = None
     utility_score: float = 0.0
+    predicted_after_value: float = 0.5
+    prediction_error: float = 0.0
+    valence: float = 0.5
+    internal_monologue: str = ""
     actuator_command: List[float] = field(default_factory=list)
     viseme_blend: List[float] = field(default_factory=list)
     estop_engaged: bool = False
@@ -30,8 +35,8 @@ class AurenUnifiedFormula:
     Master mathematical engine binding:
       1. -nkryptd (Security & Threat Gate)
       2. Holonomic-Sentience-Core & Chronos Qualia (ACT-R Memory + Subjective Time)
-      3. a1b2c3 Core (Before->During->After Causal Utility + Phoneme Lip-Sync)
-      4. AI-Research-Lab (JIT Capability Forge Trigger)
+      3. a1b2c3 Core (Active-Inference Causal Utility + Somatic Affect Lip-Sync)
+      4. AI-Research-Lab (Adaptive JIT Capability Forge Trigger)
       5. Hidden-Robotics (StrongBox E-Stop Interlock + Saturated PD UART Control)
       6. Silent-failure-hunter- (AST & Invariant Self-Healing Rollback)
     """
@@ -100,6 +105,22 @@ class AurenUnifiedFormula:
         dilation_factor = 1.0 + (alpha * max(0.0, sensory_entropy)) + (beta * max(0.0, state_delta_norm))
         return max(0.0, wall_dt) * dilation_factor
 
+    # 2C. [Metacognition] Active Inference Prediction Error & Hyperparameter Tuning
+    def update_metacognition(
+        self,
+        prev_predicted_after: float,
+        observed_outcome_value: float,
+        learning_rate: float = 0.05,
+    ) -> float:
+        error = abs(observed_outcome_value - prev_predicted_after)
+        if error > 0.25:
+            self.theta_gap = min(0.85, self.theta_gap + (learning_rate * error))
+            self.lam = max(0.15, self.lam - (learning_rate * 0.5 * error))
+        else:
+            self.theta_gap = max(0.45, self.theta_gap - (learning_rate * 0.25))
+            self.lam = min(0.60, self.lam + (learning_rate * 0.25))
+        return round(error, 4)
+
     # 3A. [temporal_causal_cortex.py] Before -> During -> After Causal Utility: U_causal(a)
     def evaluate_causal_utility(
         self,
@@ -108,16 +129,18 @@ class AurenUnifiedFormula:
         after_expected_value: float,
         action_cost: float = 0.05,
         weights: Tuple[float, float, float] = (0.25, 0.35, 0.40),
+        epistemic_bonus: float = 0.0,
     ) -> float:
         w1, w2, w3 = weights
         causal_gain = (
             (w1 * before_similarity)
             + (w2 * during_relevance)
             + (w3 * after_expected_value)
+            + epistemic_bonus
         )
         return causal_gain - action_cost
 
-    # 3B. [anatomy_motor_cortex.py] Phoneme-Locked Lip-Sync & Affect Blend: b(t)
+    # 3B. [anatomy_motor_cortex.py] Phoneme-Locked Lip-Sync & Somatic Affect Blend: b(t)
     def compute_viseme_blend(
         self,
         phoneme_probs: Dict[str, float],
@@ -192,7 +215,6 @@ class AurenUnifiedFormula:
         try:
             if forged_code is not None:
                 tree = ast.parse(forged_code)
-                # Guard against silent 'except: pass' swallowed exceptions
                 for node in ast.walk(tree):
                     if isinstance(node, ast.ExceptHandler):
                         if len(node.body) == 1 and isinstance(node.body[0], ast.Pass):
@@ -213,7 +235,6 @@ class AurenUnifiedFormula:
             return prev_state
 
 
-# Backward-compatible cognitive & observer helpers required by auren_unified.py --ci
 def shannon_entropy(probs: List[float]) -> float:
     total = sum(p for p in probs if p > 0)
     if total <= 0:
