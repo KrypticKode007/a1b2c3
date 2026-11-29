@@ -1,0 +1,101 @@
+import asyncio
+import sys
+from pathlib import Path
+from typing import Any, Dict, List, Optional
+
+from core.hidden_robotics_bridge import HiddenRoboticsTriad
+from core.latent_space import UnifiedLatentSpace
+from core.online_neuroplasticity import LiveNeuroplasticityEngine
+
+SIBLING_REPOS = [
+    "a1b2c3",
+    "Golden-Agent",
+    "Hidden-Robotics",
+    "AI-Research-Lab",
+    "KrypticKode007-Holonomic-Sentience-Core",
+    "-nkryptd",
+    "Silent-failure-hunter-",
+    "PatchPilot",
+    "Bug-away",
+    "Advanced-Ai-Model",
+]
+
+
+class OmniEcosystemV8:
+    """Master v8.0.0 linker uniting all 10 KrypticKode007 repositories with
+    Unified Multimodal Latent Space + Live Online Weight Adaptation."""
+
+    def __init__(self, workspace_root: Optional[Path] = None):
+        self.root = workspace_root or Path.home()
+        self.linked_repos: Dict[str, str] = self._discover_and_mount_repos()
+        self.latent = UnifiedLatentSpace(dim=64)
+        self.plasticity = LiveNeuroplasticityEngine(dim=64, rank=4)
+        self.triad = HiddenRoboticsTriad()
+
+    def _discover_and_mount_repos(self) -> Dict[str, str]:
+        status: Dict[str, str] = {}
+        for repo in SIBLING_REPOS:
+            repo_dir = (Path.cwd() if repo == "a1b2c3" else self.root / repo)
+            if repo_dir.exists():
+                if str(repo_dir) not in sys.path:
+                    sys.path.insert(0, str(repo_dir))
+                status[repo] = "linked"
+            else:
+                status[repo] = "standby_not_cloned"
+        return status
+
+    def clone_missing_repos_commands(self) -> List[str]:
+        return [
+            f"git clone https://github.com{repo}.git ~/{repo}"
+            for repo, st in self.linked_repos.items()
+            if st != "linked"
+        ]
+
+    async def unified_tick(
+        self,
+        vision_bytes: Optional[bytes] = None,
+        imu_xyz: Optional[tuple] = None,
+        signal_text: Optional[str] = None,
+        reward: float = 0.6,
+        speak_result: bool = False,
+    ) -> Dict[str, Any]:
+        # 1. Fuse raw senses directly in 64D latent space (no text bottleneck)
+        fused = self.latent.fuse_modalities(
+            vision_bytes=vision_bytes,
+            imu_xyz=imu_xyz,
+            signal_text=signal_text,
+        )
+        raw_vec = fused["latent_vector"]
+        surprise = float(fused["latent_surprise"])
+
+        # 2. Adapt live neural weights via reward-modulated Hebbian plasticity
+        adapted_vec = self.plasticity.forward_adapt(raw_vec)
+        plasticity_stats = self.plasticity.hebbian_step(raw_vec, reward=reward)
+
+        # 3. Feed IMU into Hidden-Robotics 50Hz tilt E-Stop if present
+        tilt_deg = None
+        if imu_xyz is not None:
+            tilt_deg = self.triad.ingest_gps_imu(0.0, 0.0, *imu_xyz)
+
+        # 4. Store adapted latent vector in SQLite WAL ACT-R memory
+        summary = signal_text or f"Multimodal latent tick ({','.join(fused['active_modalities'])})"
+        self.triad.bridge.runtime.record_episode(summary, adapted_vec, role="latent_v8")
+
+        # 5. Route through EmbodiedCognitiveOrganism + Golden-Agent DAG planner
+        cognition = await self.triad.bridge.process_sensory_tick(
+            source="+".join(fused["active_modalities"]) or "latent",
+            content=summary,
+            urgency=min(1.0, 0.35 + surprise),
+            surprise=surprise,
+            speak_result=speak_result,
+        )
+
+        return {
+            "version": "v8.0.0",
+            "linked_repo_count": sum(1 for v in self.linked_repos.values() if v == "linked"),
+            "linked_repos": self.linked_repos,
+            "latent_surprise": surprise,
+            "plasticity": plasticity_stats,
+            "tilt_deg": round(tilt_deg, 2) if tilt_deg is not None else None,
+            "cognition": cognition,
+        }
