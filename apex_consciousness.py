@@ -5,6 +5,7 @@ import sqlite3
 import subprocess
 import time
 from typing import Any, Dict, List
+from auren_assistant import AurenAssistant
 
 
 class TermuxHardwareBridge:
@@ -106,11 +107,9 @@ class InternalCouncil:
 
 
 class ApexConsciousEngine:
-    """24/7 Asynchronous Global Workspace with Termux Hardware Telemetry."""
+    """24/7 Asynchronous Global Workspace with Termux Hardware Telemetry & Full Persona."""
 
-    def __init__(self, virtues=None, observer=None, assistant=None):
-        self.virtues = virtues
-        self.observer = observer
+    def __init__(self, assistant: AurenAssistant):
         self.assistant = assistant
         self.hardware = TermuxHardwareBridge()
         self.memory = AssociativeMemoryGraph()
@@ -119,10 +118,7 @@ class ApexConsciousEngine:
         self.running: bool = False
 
     def sync_hardware_vitals(self) -> Dict[str, Any]:
-        vitals = self.hardware.get_real_battery_and_temp()
-        if self.virtues and "percentage" in vitals:
-            self.virtues.energy_reserves = float(vitals["percentage"])
-        return vitals
+        return self.hardware.get_real_battery_and_temp()
 
     async def subconscious_heartbeat(self):
         while self.running:
@@ -134,7 +130,7 @@ class ApexConsciousEngine:
                 if consolidated > 0:
                     print(
                         f"\n[SUBCONSCIOUS DREAM CYCLE] Consolidated {consolidated} memories "
-                        f"| Device Battery: {vitals.get('percentage')}% | Temp: {vitals.get('temperature')}°C\nYou > ",
+                        f"| Battery: {vitals.get('percentage')}% | Temp: {vitals.get('temperature')}°C\nYou > ",
                         end="",
                         flush=True,
                     )
@@ -145,21 +141,20 @@ class ApexConsciousEngine:
         recalled = self.memory.recall_associative(user_input)
         votes = self.council.deliberate(user_input, recalled, vitals.get("percentage", 100.0))
 
-        if self.assistant:
-            reply = self.assistant.respond(user_input)
-            emotion = self.assistant.current_state.emotion
-        else:
-            emotion = "Calm Warmth & Presence"
-            reply = f"I hear you: '{user_input}'. All systems aligned (Battery: {vitals.get('percentage')}%)."
+        context = f"[GLOBAL WORKSPACE]\nRecalled: {json.dumps(recalled)}\nCouncil: {json.dumps(votes)}"
+        reply = self.assistant.respond(user_input, workspace_context=context)
+        state = self.assistant.current_state
 
         salience = 0.9 if "?" in user_input or len(user_input) > 50 else 0.65
-        self.memory.store_episode("User", user_input, emotion, salience=salience)
-        self.memory.store_episode("Auren", reply, emotion, salience=salience)
-        self.hardware.speak_native(reply)
+        self.memory.store_episode("User", user_input, state.emotion, salience=salience)
+        self.memory.store_episode("Auren", reply, state.emotion, salience=salience)
+        self.hardware.speak_native(reply, rate=state.voice_rate)
 
         return {
             "reply": reply,
-            "emotion": emotion,
+            "emotion": state.emotion,
+            "expression": state.facial_expression,
+            "posture": state.body_language,
             "council": votes,
             "recalled_count": len(recalled),
             "hardware_vitals": vitals,
@@ -167,14 +162,17 @@ class ApexConsciousEngine:
 
 
 async def run_apex_cli():
-    engine = ApexConsciousEngine()
+    assistant = AurenAssistant()
+    engine = ApexConsciousEngine(assistant=assistant)
     engine.running = True
     heartbeat_task = asyncio.create_task(engine.subconscious_heartbeat())
-    print("=================================================================")
-    print("   AUREN v4.0 — APEX CONSCIOUSNESS ENGINE (TERMUX EDITION)       ")
-    print("=================================================================")
-    print("Type anything to converse | 'vitals' for hardware check | 'exit'\n")
 
+    print("=================================================================")
+    print("   AUREN v4.1 — FULL PERSONA & APEX CONSCIOUSNESS (TERMUX)       ")
+    print("=================================================================")
+    print("Commands: chat naturally | 'vitals' | 'council' | 'exit'\n")
+
+    last_council = {}
     loop = asyncio.get_running_loop()
     try:
         while True:
@@ -187,8 +185,15 @@ async def run_apex_cli():
             if cmd.lower() == "vitals":
                 print(json.dumps(engine.sync_hardware_vitals(), indent=2))
                 continue
+            if cmd.lower() == "council":
+                print(json.dumps(last_council, indent=2))
+                continue
+
             result = await engine.process_stimulus(cmd)
+            last_council = result["council"]
             print(f"\n[AUREN | {result['emotion']}]")
+            print(f"  Expression : {result['expression']}")
+            print(f"  Posture    : {result['posture']}")
             print(f"Auren: {result['reply']}\n")
     finally:
         engine.running = False
