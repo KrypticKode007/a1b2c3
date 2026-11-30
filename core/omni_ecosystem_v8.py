@@ -1,3 +1,4 @@
+from core.spiking_cortex import SpikingLIFCortex
 import asyncio
 import sys
 from pathlib import Path
@@ -30,6 +31,7 @@ class OmniEcosystemV8:
         self.linked_repos: Dict[str, str] = self._discover_and_mount_repos()
         self.latent = UnifiedLatentSpace(dim=64)
         self.plasticity = LiveNeuroplasticityEngine(dim=64, rank=4)
+        self.spiking = SpikingLIFCortex(num_neurons=64)
         self.triad = HiddenRoboticsTriad()
 
     def _discover_and_mount_repos(self) -> Dict[str, str]:
@@ -88,9 +90,20 @@ class OmniEcosystemV8:
         if imu_xyz is not None:
             tilt_deg = self.triad.ingest_gps_imu(0.0, 0.0, *imu_xyz)
 
-        # 3.5 Auto-trigger Adenosine sleep consolidation when charging & sleep pressure is high
+        # 2.5 Fire 64-neuron Leaky Integrate-and-Fire (LIF) biological spiking layer
+        chem_levels = self.triad.bridge.organism.chemistry.levels
+        spike_stats = self.spiking.step(
+            adapted_vec,
+            glutamate=chem_levels.glutamate,
+            gaba=chem_levels.gaba,
+        )
+
+        # 3.5 Auto-trigger Adenosine sleep consolidation + REM dream replay when charging
         sleep_pruned = 0
         if chem_mods.get("sleep_recommended") and body.is_charging:
+            # REM Dream Replay: reinforce top memories through Hebbian weights offline
+            for dream in self.triad.bridge.runtime.recall_context(adapted_vec, top_k=3):
+                self.plasticity.hebbian_step(adapted_vec, reward=0.35)
             sleep_pruned = self.triad.bridge.organism.consolidate_sleep_cycle(
                 self.triad.bridge.runtime.memory
             )
@@ -114,6 +127,7 @@ class OmniEcosystemV8:
             "linked_repos": self.linked_repos,
             "latent_surprise": surprise,
             "plasticity": plasticity_stats,
+            "spiking_cortex": spike_stats,
             "tilt_deg": round(tilt_deg, 2) if tilt_deg is not None else None,
             "neurochemistry": self.triad.bridge.organism.chemistry.snapshot(),
             "sleep_pruned_memories": sleep_pruned,
