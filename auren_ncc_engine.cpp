@@ -42,6 +42,33 @@ struct CouncilVotes {
     std::string chronosStrategist;
 };
 
+struct NCCResult {
+    bool powered;
+    double arousal;
+    size_t gatedCount;
+    double syncIndex;
+    size_t recalledCount;
+    std::string emotion;
+    std::string reply;
+    CouncilVotes votes;
+    HardwareVitals vitals;
+};
+
+static std::string escapeJson(const std::string& s) {
+    std::ostringstream o;
+    for (char c : s) {
+        switch (c) {
+            case '"': o << "\\\""; break;
+            case '\\': o << "\\\\"; break;
+            case '\n': o << "\\n"; break;
+            case '\r': o << "\\r"; break;
+            case '\t': o << "\\t"; break;
+            default: o << c; break;
+        }
+    }
+    return o.str();
+}
+
 class TermuxHardwareBridge {
 private:
     static bool commandExists(const std::string& cmd) {
@@ -120,7 +147,6 @@ private:
             ");";
         char* errMsg = nullptr;
         if (sqlite3_exec(db, sql, nullptr, nullptr, &errMsg) != SQLITE_OK) {
-            std::cerr << "[SQLite Error] " << errMsg << "\n";
             sqlite3_free(errMsg);
         }
     }
@@ -276,7 +302,6 @@ class PosteriorHotZone {
 public:
     std::string synthesizeExperience(const std::string& userInput,
                                      const std::vector<Stimulus>& gatedSignals,
-                                     const CouncilVotes& votes,
                                      double syncIndex,
                                      const HardwareVitals& vitals,
                                      std::string& outEmotion) const {
@@ -348,46 +373,76 @@ public:
         return vitals;
     }
 
-    void processStimulus(const std::string& userInput) {
+    NCCResult evaluateStimulus(const std::string& userInput, bool enableTTS = true) {
         lastInteractionTime.store(std::time(nullptr));
-        HardwareVitals vitals = syncHardwareVitals();
+        NCCResult res;
+        res.vitals = syncHardwareVitals();
+        res.arousal = brainstem.getArousal();
+        res.powered = brainstem.isBrainPowered();
 
-        if (!brainstem.isBrainPowered()) {
-            std::cout << "\n[BRAINSTEM ARAS OFFLINE] Battery critically low (" << vitals.percentage << "%).\n\n";
-            return;
+        if (!res.powered) {
+            res.gatedCount = 0;
+            res.syncIndex = 0.0;
+            res.recalledCount = 0;
+            res.emotion = "Coma / Critical Low Battery";
+            res.reply = "Brainstem ARAS offline due to low battery.";
+            return res;
         }
 
         std::vector<Episode> recalled = memory.recallAssociative(userInput, 5);
+        res.recalledCount = recalled.size();
         double salience = (userInput.find('?') != std::string::npos || userInput.length() > 50) ? 0.90 : 0.65;
 
         std::vector<Stimulus> rawInputs = {
             {"User_Dialogue", userInput, 0.85, salience},
-            {"Hardware_Telemetry", vitals.status, 0.40, 0.30}
+            {"Hardware_Telemetry", res.vitals.status, 0.40, 0.30}
         };
-        std::vector<Stimulus> gatedSignals = thalamus.filterSignals(rawInputs, brainstem.getArousal());
-        CouncilVotes votes = council.deliberate(userInput, recalled.size(), vitals.percentage);
-        double syncIndex = claustrum.synchronizeNetworks(brainstem.getArousal(), gatedSignals.size(), recalled.size());
+        std::vector<Stimulus> gatedSignals = thalamus.filterSignals(rawInputs, res.arousal);
+        res.gatedCount = gatedSignals.size();
 
-        std::string emotion;
-        std::string reply = posteriorCortex.synthesizeExperience(userInput, gatedSignals, votes, syncIndex, vitals, emotion);
+        res.votes = council.deliberate(userInput, res.recalledCount, res.vitals.percentage);
+        res.syncIndex = claustrum.synchronizeNetworks(res.arousal, res.gatedCount, res.recalledCount);
+        res.reply = posteriorCortex.synthesizeExperience(userInput, gatedSignals, res.syncIndex, res.vitals, res.emotion);
 
-        memory.storeEpisode("User", userInput, emotion, salience);
-        memory.storeEpisode("Auren", reply, emotion, salience);
-        TermuxHardwareBridge::speakNative(reply);
+        memory.storeEpisode("User", userInput, res.emotion, salience);
+        memory.storeEpisode("Auren", res.reply, res.emotion, salience);
+        if (enableTTS) TermuxHardwareBridge::speakNative(res.reply);
 
-        std::cout << "\n[NCC TELEMETRY] Arousal: " << std::fixed << std::setprecision(2) << brainstem.getArousal()
-                  << " | Gated: " << gatedSignals.size()
-                  << " | Sync: " << (syncIndex * 100.0) << "%"
-                  << " | Recalled: " << recalled.size() << "\n";
-        std::cout << "[COUNCIL] Guardian: " << votes.ethicalGuardian << "\n";
-        std::cout << "[AUREN | " << emotion << "]\nAuren: " << reply << "\n\n";
+        return res;
     }
 };
 
-int main() {
+int main(int argc, char* argv[]) {
     ApexConsciousEngine engine;
-    engine.start();
 
+    if (argc >= 2 && std::string(argv[1]) == "--json") {
+        std::string input = (argc >= 3) ? argv[2] : "ping";
+        NCCResult r = engine.evaluateStimulus(input, false);
+        std::cout << std::fixed << std::setprecision(4)
+                  << "{"
+                  << "\"powered\":" << (r.powered ? "true" : "false") << ","
+                  << "\"brainstem_arousal\":" << r.arousal << ","
+                  << "\"thalamic_gated_count\":" << r.gatedCount << ","
+                  << "\"claustrum_sync\":" << r.syncIndex << ","
+                  << "\"recalled_memories\":" << r.recalledCount << ","
+                  << "\"emotion\":\"" << escapeJson(r.emotion) << "\","
+                  << "\"reply\":\"" << escapeJson(r.reply) << "\","
+                  << "\"council\":{"
+                  << "\"Empirical_Scientist\":\"" << escapeJson(r.votes.empiricalScientist) << "\","
+                  << "\"Empathetic_Heart\":\"" << escapeJson(r.votes.empatheticHeart) << "\","
+                  << "\"Ethical_Guardian\":\"" << escapeJson(r.votes.ethicalGuardian) << "\","
+                  << "\"Chronos_Strategist\":\"" << escapeJson(r.votes.chronosStrategist) << "\""
+                  << "},"
+                  << "\"hardware_vitals\":{"
+                  << "\"percentage\":" << r.vitals.percentage << ","
+                  << "\"temperature\":" << r.vitals.temperature << ","
+                  << "\"status\":\"" << escapeJson(r.vitals.status) << "\""
+                  << "}"
+                  << "}\n";
+        return 0;
+    }
+
+    engine.start();
     std::cout << "=================================================================\n";
     std::cout << "   AUREN v4.0 — APEX NCC CONSCIOUSNESS ENGINE (C++11 EDITION)    \n";
     std::cout << "=================================================================\n";
@@ -412,7 +467,13 @@ int main() {
             continue;
         }
 
-        engine.processStimulus(cmd);
+        NCCResult r = engine.evaluateStimulus(cmd, true);
+        std::cout << "\n[NCC TELEMETRY] Arousal: " << std::fixed << std::setprecision(2) << r.arousal
+                  << " | Gated: " << r.gatedCount
+                  << " | Sync: " << (r.syncIndex * 100.0) << "%"
+                  << " | Recalled: " << r.recalledCount << "\n";
+        std::cout << "[COUNCIL] Guardian: " << r.votes.ethicalGuardian << "\n";
+        std::cout << "[AUREN | " << r.emotion << "]\nAuren: " << r.reply << "\n\n";
     }
 
     engine.stop();

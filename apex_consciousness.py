@@ -1,3 +1,4 @@
+from core.ncc_cpp_bridge import query_ncc_engine
 import asyncio
 import json
 import shutil
@@ -132,6 +133,11 @@ class ApexConsciousEngine:
         vitals = self.sync_hardware_vitals()
         recalled = self.memory.recall_associative(user_input)
         votes = self.council.deliberate(user_input, recalled, vitals.get("percentage", 100.0))
+        ncc_state = query_ncc_engine(user_input)
+        if ncc_state:
+            votes["NCC_Brainstem_Arousal"] = str(ncc_state.get("brainstem_arousal"))
+            votes["NCC_Claustrum_Sync"] = str(ncc_state.get("claustrum_sync"))
+            votes["NCC_Thalamic_Gated"] = str(ncc_state.get("thalamic_gated_count"))
 
         context = f"[GLOBAL WORKSPACE]\nRecalled: {json.dumps(recalled)}\nCouncil: {json.dumps(votes)}"
         reply = self.assistant.respond(user_input, workspace_context=context, recalled=recalled)
