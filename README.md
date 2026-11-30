@@ -1,4 +1,4 @@
-# Auren (Gen-1): A Embodied Cognitive Organism (v8.0.0)
+# Auren (Gen-1): A Embodied Cognitive Organism (v8.6.0)
 
 [![Release](https://shields.io)](https://github.com)
 [![CI Status](https://shields.io)](https://github.com)
@@ -31,3 +31,11 @@ nohup python3 -u auren_unified.py --server --no-voice --no-vision > auren_server
 
 * **HUD Server:** `http://127.0.0.1:8765`
 * **Zero-Spawn Multimodal WebSocket Bridge:** `ws://127.0.0.1:8766` (CameraX JPEG frames, 50Hz IMU, TTS, and native **E-STOP** / **FLIP** / **SNAP** overlay controls)
+
+## Bio-Inspired Cognitive & Motor Modules (v8.6.0)
+* **10-Channel Neurochemical Bath (`core/neurochemistry.py`):** Continuous metabolic waves for **Glutamate, GABA, Dopamine (TD-Learning RPE), Serotonin, Norepinephrine, Acetylcholine, Endorphins, Oxytocin, Adenosine, and Cortisol**, plus a **24-Hour Circadian Melatonin Clock**.
+* **64-Neuron Theta-Gamma Spiking Cortex (`core/spiking_cortex.py`):** Leaky Integrate-and-Fire (LIF) action potentials with 6 Hz Theta / 40 Hz Gamma Phase-Amplitude Coupling.
+* **Cerebellar Forward-Dynamics Model (`core/cerebellum.py`):** Purkinje error-driven motor gain calibration and trajectory smoothing.
+* **Mirror Neuron System (`core/mirror_system.py`):** Projects observed user speech/actions into Auren's 64D latent motor space to infer intent.
+* **Hippocampal Spatial Map (`core/hippocampus_map.py`):** Entorhinal Grid Cells and Hippocampal Place Cells for spatial room/GPS memory.
+* **3-Axis Bayesian Kalman Filter (`core/latent_space.py`):** Vestibular IMU tremor filtering mounted from `Holonomic-Sentience-Core`.
