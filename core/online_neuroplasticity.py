@@ -116,6 +116,30 @@ class LiveNeuroplasticityEngine:
             "cumulative_drift": round(self.cumulative_drift, 6),
         }
 
+    def synaptic_density(self) -> float:
+        total = self.dim * self.rank * 2
+        active = sum(1 for row in self.A for w in row if w != 0.0) + sum(
+            1 for row in self.B for w in row if w != 0.0
+        )
+        return round(active / max(1, total), 4)
+
+    def prune_synapses(self, threshold: float = 0.008) -> Dict[str, object]:
+        """Trims weak, near-zero LoRA weights during sleep to prevent overfitting & save compute."""
+        pruned = 0
+        for i in range(self.dim):
+            for r in range(self.rank):
+                if 0.0 < abs(self.A[i][r]) < threshold:
+                    self.A[i][r] = 0.0
+                    pruned += 1
+        for r in range(self.rank):
+            for j in range(self.dim):
+                if 0.0 < abs(self.B[r][j]) < threshold:
+                    self.B[r][j] = 0.0
+                    pruned += 1
+        if pruned > 0:
+            self.save()
+        return {"pruned_synapses": pruned, "synaptic_density": self.synaptic_density()}
+
     def export_ollama_adapter(self, base_model: str = "qwen2.5:1.5b") -> Path:
         """Synthesizes an updated local Ollama Modelfile encoding learned synaptic biases."""
         dominant_axes = sorted(

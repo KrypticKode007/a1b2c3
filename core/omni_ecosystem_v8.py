@@ -104,6 +104,7 @@ class OmniEcosystemV8:
             # REM Dream Replay: reinforce top memories through Hebbian weights offline
             for dream in self.triad.bridge.runtime.recall_context(adapted_vec, top_k=3):
                 self.plasticity.hebbian_step(adapted_vec, reward=0.35)
+            self.plasticity.prune_synapses(threshold=0.008)
             sleep_pruned = self.triad.bridge.organism.consolidate_sleep_cycle(
                 self.triad.bridge.runtime.memory
             )

@@ -1,3 +1,4 @@
+import datetime, math
 import time
 from dataclasses import dataclass, asdict
 from typing import Dict
@@ -15,6 +16,7 @@ class ChemicalLevels:
     oxytocin: float = 0.50        # User bonding / command priority
     adenosine: float = 0.10       # Fatigue / sleep pressure
     cortisol: float = 0.15        # Somatic stress (heat / low battery / threat)
+    melatonin: float = 0.10       # 24-hour circadian sleep hormone
 
 
 class NeurochemicalBath:
@@ -60,6 +62,16 @@ class NeurochemicalBath:
             c.serotonin += 0.02 * dt
         else:
             c.adenosine += 0.002 * dt
+
+        # 2.5 24-Hour Circadian Rhythm Clock (SCN Melatonin & Morning Awakening Wave)
+        hour = datetime.datetime.now().hour + (datetime.datetime.now().minute / 60.0)
+        # Melatonin peaks around 02:00 AM and bottoms out around 14:00 PM
+        target_melatonin = 0.5 * (1.0 + math.cos((hour - 2.0) * (2.0 * math.pi / 24.0)))
+        c.melatonin += (target_melatonin - c.melatonin) * 0.25
+        if 6.0 <= hour < 11.0:
+            c.dopamine += 0.015 * dt
+        elif hour >= 22.0 or hour < 5.0:
+            c.adenosine += 0.008 * dt
 
         # 3. Cortisol somatic stress
         thermal_stress = max(0.0, (cpu_temp_c - 38.0) / 12.0)
@@ -134,7 +146,13 @@ class NeurochemicalBath:
             "memory_salience": memory_salience,
             "expected_reward": self.expected_reward,
             "last_rpe": self.last_rpe,
-            "sleep_recommended": c.adenosine >= 0.75,
+            "circadian_phase": (
+                "MORNING_PEAK" if 6 <= datetime.datetime.now().hour < 12 else
+                "AFTERNOON_ACTIVE" if 12 <= datetime.datetime.now().hour < 18 else
+                "EVENING_WIND_DOWN" if 18 <= datetime.datetime.now().hour < 22 else
+                "NIGHT_REST"
+            ),
+            "sleep_recommended": (c.adenosine >= 0.75 or c.melatonin >= 0.80),
         }
 
     def snapshot(self) -> Dict[str, object]:
