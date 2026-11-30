@@ -454,6 +454,16 @@ if __name__ == "__main__":
         assert app.bus.published_count >= 1
         print("CI Verification Passed: Unified Auren v5.0 World-Class Architecture verified.")
     elif "--server" in sys.argv:
+        if not hasattr(app, "_v6_booted"):
+            app._v6_booted = True
+            try:
+                from core.v6_runtime_adapter import AurenV6Runtime
+                if not hasattr(app, "v6_runtime") or app.v6_runtime is None:
+                    app.v6_runtime = AurenV6Runtime()
+                app.v6_runtime.boot()
+                app._eco_v8 = app.v6_runtime._get_ecosystem()
+            except Exception as _e:
+                print("[v8 Boot Warning]", _e)
         try:
             import uvicorn
             from web_hud import create_hud_app
@@ -480,8 +490,10 @@ if __name__ == "__main__":
                     if path_clean == "/api/license": return self._send(200, "application/json", json.dumps(lm.get_status()))
                     if path_clean == "/api/v8/organism":
                         try:
-                            from core.omni_ecosystem_v8 import OmniEcosystemV8
-                            eco = OmniEcosystemV8()
+                            if not hasattr(app, '_eco_v8') or app._eco_v8 is None:
+                                from core.omni_ecosystem_v8 import OmniEcosystemV8
+                                app._eco_v8 = app.v6_runtime._get_ecosystem() if (hasattr(app, 'v6_runtime') and app.v6_runtime) else OmniEcosystemV8()
+                            eco = app._eco_v8
                             body = eco.triad.bridge.organism.sense_body()
                             payload = {
                                 "version": "v8.0.0",
