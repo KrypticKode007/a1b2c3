@@ -16,9 +16,9 @@ except ImportError:
 
 VAULT_DIR = Path(os.path.expanduser("~/.auren/vault"))
 
-HTML_PAGE = """<!doctype html><html><head><meta charset="utf-8"><title>Auren v5.3 Workstation HUD</title>
+HTML_PAGE = """<!doctype html><html><head><meta charset="utf-8"><title>Auren v8.0.0 Cognitive Organism HUD</title>
 <style>body{background:#121316;color:#e8eaed;font-family:-apple-system,sans-serif;margin:24px}.grid{display:grid;grid-template-columns:260px 1fr 1fr;gap:20px}.card{background:#1c1e24;padding:16px;border-radius:12px;border:1px solid #2e323c}.full{grid-column:1/4}.top{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}h1{color:#f5b942;margin:0}h3{margin-top:0;color:#8ab4f8}pre{white-space:pre-wrap;font-size:12px;color:#9ee7ff;margin:0}img{width:100%;border-radius:10px;border:1px solid #f5b942}.pill{display:inline-block;padding:3px 9px;border-radius:999px;font-size:12px;font-weight:600;background:#2e323c}.active{background:#137333;color:#ceead6}.pro{background:#f5b942;color:#121316}.bar{display:flex;gap:10px;margin-bottom:12px}input,select{padding:10px;border-radius:8px;border:1px solid #3c4043;background:#121316;color:#fff}input.grow{flex:1}button{padding:10px 14px;border-radius:8px;border:none;font-weight:600;cursor:pointer;background:#8ab4f8;color:#121316}button.sec{background:#3c4043;color:#e8eaed}.drop{border:2px dashed #3c4043;border-radius:10px;padding:16px;text-align:center;color:#9aa0a6;cursor:pointer;margin-bottom:10px}.drop.over{border-color:#f5b942;color:#f5b942}</style></head><body>
-<div class="top"><h1>AUREN v5.3 // WORKSTATION HUD</h1><span id="tier-badge" class="pill">COMMUNITY EDITION</span></div>
+<div class="top"><h1>AUREN v8.0.0 // COGNITIVE ORGANISM HUD</h1><span id="tier-badge" class="pill">COMMUNITY EDITION</span></div>
 <div class="grid">
 <div class="card full"><h3>Interactive Command Console</h3><div class="bar"><input id="cmd" class="grow" type="text" placeholder="Enter memory query, document question, or prompt..." /><button class="sec" onclick="sendAction('recall')">ACT-R Recall</button><button class="sec" onclick="sendAction('ask')">Ask</button><button onclick="sendAction('stream')">Stream Voice</button></div><pre id="out">Ready.</pre></div>
 <div class="card full"><h3>Offline Document Vault (PDF, DOCX, CSV, MD)</h3><div id="dropzone" class="drop" onclick="document.getElementById('fileInput').click()">Drag &amp; drop a PDF, Word doc, or CSV spreadsheet here—or click to browse</div><input id="fileInput" type="file" accept=".pdf,.docx,.csv,.txt,.md,.py,.json" style="display:none" onchange="uploadFiles(this.files)" /><pre id="doc-out">100% local indexing into ACT-R memory with page/row citations.</pre></div>
@@ -90,7 +90,7 @@ def _ingest_chunk(auren_system: Any, content: str) -> None:
         auren_system.memory_ranker.add_memory(clean)
 
 def create_hud_app(auren_system: Any):
-    app = FastAPI(title="Auren v5.3 Workstation HUD")
+    app = FastAPI(title="Auren v8.0.0 Cognitive Organism HUD")
     license_mgr = LicenseManager()
 
     @app.get("/")
@@ -153,10 +153,29 @@ def create_hud_app(auren_system: Any):
                 await ws.send_text(json.dumps(_build_payload(auren_system), default=str))
                 await asyncio.sleep(0.5)
         except Exception: pass
+    @app.get("/api/v8/organism")
+    def organism_v8_status():
+        try:
+            from core.omni_ecosystem_v8 import OmniEcosystemV8
+            eco = OmniEcosystemV8()
+            body = eco.triad.bridge.organism.sense_body()
+            return {
+                "version": "v8.0.0",
+                "linked_repos": eco.linked_repos,
+                "somatic_mood": body.mood,
+                "battery_pct": body.battery_pct,
+                "cpu_temp_c": body.cpu_temp_c,
+                "free_ram_mb": body.free_ram_mb,
+                "lora_updates": eco.plasticity.total_updates,
+                "self_model": eco.triad.bridge.organism.self_model,
+            }
+        except Exception as exc:
+            return {"version": "v8.0.0", "error": str(exc)}
+
     return app
 
 def launch_hud_background(auren_system: Any, port: int = 8765) -> str:
-    if sys.platform != "darwin": return "Web HUD server runs on macOS."
+    if sys.platform not in ("darwin", "linux"): return "Web HUD server runs on macOS/Android."
     if not HUD_AVAILABLE: return "Install fastapi and uvicorn to launch Web HUD."
     app = create_hud_app(auren_system)
     threading.Thread(target=lambda: uvicorn.run(app, host="127.0.0.1", port=port, log_level="error"), daemon=True).start()
