@@ -1,3 +1,4 @@
+from core.ncc_cpp_bridge import get_cached_ncc_telemetry
 import asyncio, base64, json, os, sys, threading
 from pathlib import Path
 from typing import Any
