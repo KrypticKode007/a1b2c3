@@ -1,3 +1,28 @@
+try:
+    import pydantic
+except ImportError:
+    import sys, types
+    _pyd = types.ModuleType("pydantic")
+    class BaseModel:
+        def __init__(self, **kw):
+            for k, v in kw.items():
+                setattr(self, k, v)
+        @classmethod
+        def model_validate(cls, data):
+            return cls(**data) if isinstance(data, dict) else data
+        @classmethod
+        def parse_obj(cls, data):
+            return cls.model_validate(data)
+    def Field(default=None, **kw):
+        return kw["default_factory"]() if callable(kw.get("default_factory")) else default
+    _pyd.BaseModel = BaseModel
+    _pyd.Field = Field
+    sys.modules["pydantic"] = _pyd
+import sys
+from pathlib import Path
+for _ga_p in (Path.cwd() / "modules" / "Golden-Agent" / "src", Path.cwd() / "modules" / "Golden-Agent"):
+    if _ga_p.exists() and str(_ga_p) not in sys.path:
+        sys.path.insert(0, str(_ga_p))
 import json
 from typing import Any, Dict, Optional
 
