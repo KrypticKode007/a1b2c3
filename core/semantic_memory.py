@@ -155,7 +155,7 @@ class HolonomicSQLiteMemory:
             activation = base_level + (self.context_weight * sim)
             scored.append((activation, {"id": mem_id, "content": content, "role": role, "activation": round(activation, 4), "similarity": round(sim, 4)}))
 
-        scored.sort(key=lambda x: x, reverse=True)
+        scored.sort(key=lambda x: x[0], reverse=True)
         top_results = [item for _, item in scored[:top_k]]
         if reinforce and top_results:
             with self.conn:

@@ -401,4 +401,39 @@ function renderLoop(nowMs){
   requestAnimationFrame(renderLoop);
 }
 requestAnimationFrame(renderLoop);
-</script></body></html>"""
+</script>
+<div id="auren-chem-hud" style="position:fixed;bottom:8px;left:8px;right:8px;background:rgba(12,14,20,0.88);border:1px solid rgba(255,213,79,0.45);border-radius:12px;padding:8px 10px;font-family:monospace;font-size:10px;color:#f5edd6;z-index:9999;backdrop-filter:blur(6px);">
+  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:5px;">
+    <span style="color:#ffd54f;font-weight:bold;">NEUROCHEMISTRY v8.1</span>
+    <span id="chem-mood" style="background:#1b5e20;color:#c8e6c9;padding:1px 6px;border-radius:99px;font-size:9px;">HOMEOSTATIC</span>
+  </div>
+  <div id="chem-bars" style="display:grid;grid-template-columns:1fr 1fr;gap:3px 10px;"></div>
+</div>
+<script>
+(function(){
+  const palette = {
+    dopamine: "#ffd54f", serotonin: "#81c784", glutamate: "#4fc3f7", gaba: "#9575cd",
+    norepinephrine: "#ff8a65", acetylcholine: "#4db6ac", endorphins: "#f06292",
+    oxytocin: "#ba68c8", adenosine: "#90a4ae", cortisol: "#e57373"
+  };
+  async function pollChem(){
+    try {
+      const r = await fetch("/api/v8/organism");
+      const d = await r.json();
+      if (!d.neurochemistry || !d.neurochemistry.chemicals) return;
+      const moodEl = document.getElementById("chem-mood");
+      if (moodEl) moodEl.textContent = (d.somatic_mood || "homeostatic").toUpperCase() + " | " + (d.battery_pct ?? 100) + "%";
+      const box = document.getElementById("chem-bars");
+      if (!box) return;
+      box.innerHTML = Object.entries(d.neurochemistry.chemicals).map(([k, v]) => {
+        const pct = Math.round((Number(v) || 0) * 100);
+        const col = palette[k] || "#ffd54f";
+        return `<div><div style="display:flex;justify-content:space-between;"><span>${k.slice(0,5).toUpperCase()}</span><span>${pct}%</span></div><div style="height:4px;background:#262934;border-radius:2px;overflow:hidden;"><div style="width:${pct}%;height:100%;background:${col};"></div></div></div>`;
+      }).join("");
+    } catch(e) {}
+  }
+  pollChem();
+  setInterval(pollChem, 2500);
+})();
+</script>
+</body></html>"""
