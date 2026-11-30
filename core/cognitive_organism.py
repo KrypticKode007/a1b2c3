@@ -27,7 +27,7 @@ class WorkspaceSignal:
 
 
 class EmbodiedCognitiveOrganism:
-    def __init__(self, surprise_threshold: float = 0.65):
+    def __init__(self, surprise_threshold: float = 0.32):
         self.surprise_threshold = surprise_threshold
         self.body = InteroceptiveState()
         self.chemistry = NeurochemicalBath()
