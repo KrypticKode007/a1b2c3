@@ -492,6 +492,7 @@ if __name__ == "__main__":
                                 "free_ram_mb": body.free_ram_mb,
                                 "lora_updates": eco.plasticity.total_updates,
                                 "neurochemistry": eco.triad.bridge.organism.chemistry.snapshot(),
+                                "spiking_cortex": eco.spiking.last_metrics,
                                 "self_model": eco.triad.bridge.organism.self_model,
                             }
                             return self._send(200, "application/json", json.dumps(payload, default=str))
@@ -539,6 +540,7 @@ if __name__ == "__main__":
             print("Auren Living Avatar Server (stdlib mode) running on http://127.0.0")
             import socket
             class DualStackServer(ThreadingHTTPServer):
+                allow_reuse_address = True
                 address_family = socket.AF_INET6
                 def server_bind(self):
                     self.socket.setsockopt(socket.IPPROTO_IPV6, socket.IPV6_V6ONLY, 0)

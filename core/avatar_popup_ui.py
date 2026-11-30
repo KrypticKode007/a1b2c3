@@ -404,7 +404,7 @@ requestAnimationFrame(renderLoop);
 </script>
 <div id="auren-chem-hud" style="position:fixed;bottom:8px;left:8px;right:8px;background:rgba(12,14,20,0.88);border:1px solid rgba(255,213,79,0.45);border-radius:12px;padding:8px 10px;font-family:monospace;font-size:10px;color:#f5edd6;z-index:9999;backdrop-filter:blur(6px);">
   <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:5px;">
-    <span style="color:#ffd54f;font-weight:bold;">NEUROCHEMISTRY v8.1</span>
+    <span style="color:#ffd54f;font-weight:bold;">NEURO v8.2 // <span id="lif-hz" style="color:#80d8ff;">0.0 Hz</span></span>
     <span id="chem-mood" style="background:#1b5e20;color:#c8e6c9;padding:1px 6px;border-radius:99px;font-size:9px;">HOMEOSTATIC</span>
   </div>
   <div id="chem-bars" style="display:grid;grid-template-columns:1fr 1fr;gap:3px 10px;"></div>
@@ -423,6 +423,8 @@ requestAnimationFrame(renderLoop);
       if (!d.neurochemistry || !d.neurochemistry.chemicals) return;
       const moodEl = document.getElementById("chem-mood");
       if (moodEl) moodEl.textContent = (d.somatic_mood || "homeostatic").toUpperCase() + " | " + (d.battery_pct ?? 100) + "%";
+      const hzEl = document.getElementById("lif-hz");
+      if (hzEl && d.spiking_cortex) hzEl.textContent = (d.spiking_cortex.firing_rate_hz ?? 0) + " Hz (" + (d.spiking_cortex.dominant_band || "ALPHA").split("_")[0] + ")";
       const box = document.getElementById("chem-bars");
       if (!box) return;
       box.innerHTML = Object.entries(d.neurochemistry.chemicals).map(([k, v]) => {
