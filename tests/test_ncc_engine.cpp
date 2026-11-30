@@ -7,10 +7,10 @@
 static std::string runCommand(const std::string& cmd) {
     FILE* pipe = popen(cmd.c_str(), "r");
     assert(pipe != nullptr);
-    char buffer;
     std::string result;
-    while (fgets(buffer, sizeof(buffer), pipe) != nullptr) {
-        result += buffer;
+    int ch;
+    while ((ch = std::fgetc(pipe)) != EOF) {
+        result.push_back(static_cast<char>(ch));
     }
     int status = pclose(pipe);
     assert(status == 0);
