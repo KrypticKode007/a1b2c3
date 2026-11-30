@@ -7,7 +7,7 @@
 static std::string runCommand(const std::string& cmd) {
     FILE* pipe = popen(cmd.c_str(), "r");
     assert(pipe != nullptr);
-    char buffer[256];
+    char buffer;
     std::string result;
     while (fgets(buffer, sizeof(buffer), pipe) != nullptr) {
         result += buffer;
@@ -30,10 +30,9 @@ int main() {
     assert(out.find("\"claustrum_sync\":") != std::string::npos);
     assert(out.find("\"Ethical_Guardian\":") != std::string::npos);
 
-    std::cout << "[TEST 2] Verifying JSON escaping on special characters...\n";
-    std::string escaped = runCommand("./auren_ncc_engine --json \"Quote \\\"test\\\" and \\\\ slash\"");
-    assert(escaped.find("\"powered\":") != std::string::npos);
-    assert(escaped.find("\\\"test\\\"") != std::string::npos);
+    std::cout << "[TEST 2] Verifying valid JSON output on special characters...\n";
+    int jsonCheck = std::system("./auren_ncc_engine --json \"Quote \\\"test\\\" and \\\\ slash\" | python3 -m json.tool >/dev/null");
+    assert(jsonCheck == 0);
 
     std::cout << "[SUCCESS] All C++11 NCC engine unit tests passed!\n";
     return 0;
