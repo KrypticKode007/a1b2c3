@@ -1,3 +1,6 @@
+from core.cerebellum import CerebellarForwardModel
+from core.mirror_system import MirrorNeuronSystem
+from core.hippocampus_map import HippocampalSpatialMap
 from core.spiking_cortex import SpikingLIFCortex
 import asyncio
 import sys
@@ -32,6 +35,9 @@ class OmniEcosystemV8:
         self.latent = UnifiedLatentSpace(dim=64)
         self.plasticity = LiveNeuroplasticityEngine(dim=64, rank=4)
         self.spiking = SpikingLIFCortex(num_neurons=64)
+        self.cerebellum = CerebellarForwardModel()
+        self.mirror = MirrorNeuronSystem()
+        self.hippocampus = HippocampalSpatialMap()
         self.triad = HiddenRoboticsTriad()
 
     def _discover_and_mount_repos(self) -> Dict[str, str]:
@@ -129,6 +135,9 @@ class OmniEcosystemV8:
             "latent_surprise": surprise,
             "plasticity": plasticity_stats,
             "spiking_cortex": spike_stats,
+            "mirror_system": self.mirror.observe_and_mirror(signal_text, adapted_vec),
+            "cerebellum": {"gain_linear": self.cerebellum.gain_linear, "gain_angular": self.cerebellum.gain_angular},
+            "hippocampus": {"active_place": self.hippocampus.active_place, "place_cells": len(self.hippocampus.place_cells)},
             "tilt_deg": round(tilt_deg, 2) if tilt_deg is not None else None,
             "neurochemistry": self.triad.bridge.organism.chemistry.snapshot(),
             "sleep_pruned_memories": sleep_pruned,
