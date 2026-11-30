@@ -1,3 +1,4 @@
+from core.neurochemistry import NeurochemicalBath
 import json
 import subprocess
 import time
@@ -29,6 +30,7 @@ class EmbodiedCognitiveOrganism:
     def __init__(self, surprise_threshold: float = 0.65):
         self.surprise_threshold = surprise_threshold
         self.body = InteroceptiveState()
+        self.chemistry = NeurochemicalBath()
         self.spotlight: Optional[WorkspaceSignal] = None
         self.candidate_signals: List[WorkspaceSignal] = []
         self.self_model: Dict[str, Any] = {
@@ -82,6 +84,12 @@ class EmbodiedCognitiveOrganism:
             self.body.mood = "homeostatic"
             self.body.max_workers_allowed = 3
 
+        self.chemistry.step_metabolism(
+            battery_pct=self.body.battery_pct,
+            is_charging=self.body.is_charging,
+            cpu_temp_c=self.body.cpu_temp_c,
+            surprise=self.spotlight.surprise if self.spotlight else 0.1,
+        )
         return self.body
 
     def submit_signal(self, source: str, content: str, urgency: float, surprise: float) -> None:

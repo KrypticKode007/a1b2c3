@@ -70,7 +70,18 @@ class OmniEcosystemV8:
 
         # 2. Adapt live neural weights via reward-modulated Hebbian plasticity
         adapted_vec = self.plasticity.forward_adapt(raw_vec)
-        plasticity_stats = self.plasticity.hebbian_step(raw_vec, reward=reward)
+        body = self.triad.bridge.organism.sense_body()
+        chem_mods = self.triad.bridge.organism.chemistry.step_metabolism(
+            battery_pct=body.battery_pct,
+            is_charging=body.is_charging,
+            cpu_temp_c=body.cpu_temp_c,
+            surprise=surprise,
+            reward=reward,
+            user_interacting=bool(signal_text),
+        )
+        plasticity_stats = self.plasticity.hebbian_step(
+            raw_vec, reward=reward * chem_mods['learning_rate_mult']
+        )
 
         # 3. Feed IMU into Hidden-Robotics 50Hz tilt E-Stop if present
         tilt_deg = None
@@ -97,5 +108,6 @@ class OmniEcosystemV8:
             "latent_surprise": surprise,
             "plasticity": plasticity_stats,
             "tilt_deg": round(tilt_deg, 2) if tilt_deg is not None else None,
+            "neurochemistry": self.triad.bridge.organism.chemistry.snapshot(),
             "cognition": cognition,
         }
