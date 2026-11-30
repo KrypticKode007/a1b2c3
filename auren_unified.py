@@ -478,6 +478,24 @@ if __name__ == "__main__":
                         ap = custom_ap if os.path.exists(custom_ap) else app.avatar.ensure_avatar_asset()
                         return self._send(200, "image/png", open(ap, "rb").read()) if os.path.exists(ap) else self._send(404, "text/plain", "No avatar")
                     if path_clean == "/api/license": return self._send(200, "application/json", json.dumps(lm.get_status()))
+                    if path_clean == "/api/v8/organism":
+                        try:
+                            from core.omni_ecosystem_v8 import OmniEcosystemV8
+                            eco = OmniEcosystemV8()
+                            body = eco.triad.bridge.organism.sense_body()
+                            payload = {
+                                "version": "v8.0.0",
+                                "linked_repos": eco.linked_repos,
+                                "somatic_mood": body.mood,
+                                "battery_pct": body.battery_pct,
+                                "cpu_temp_c": body.cpu_temp_c,
+                                "free_ram_mb": body.free_ram_mb,
+                                "lora_updates": eco.plasticity.total_updates,
+                                "self_model": eco.triad.bridge.organism.self_model,
+                            }
+                            return self._send(200, "application/json", json.dumps(payload, default=str))
+                        except Exception as exc:
+                            return self._send(200, "application/json", json.dumps({"version": "v8.0.0", "error": str(exc)}))
                     self._send(404, "text/plain", "Not found")
                 def do_OPTIONS(self):
                     self._send(200, "text/plain", "OK")
