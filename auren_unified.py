@@ -491,6 +491,7 @@ if __name__ == "__main__":
                                 "cpu_temp_c": body.cpu_temp_c,
                                 "free_ram_mb": body.free_ram_mb,
                                 "lora_updates": eco.plasticity.total_updates,
+                                "neurochemistry": eco.triad.bridge.organism.chemistry.snapshot(),
                                 "self_model": eco.triad.bridge.organism.self_model,
                             }
                             return self._send(200, "application/json", json.dumps(payload, default=str))

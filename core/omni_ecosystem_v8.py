@@ -88,6 +88,13 @@ class OmniEcosystemV8:
         if imu_xyz is not None:
             tilt_deg = self.triad.ingest_gps_imu(0.0, 0.0, *imu_xyz)
 
+        # 3.5 Auto-trigger Adenosine sleep consolidation when charging & sleep pressure is high
+        sleep_pruned = 0
+        if chem_mods.get("sleep_recommended") and body.is_charging:
+            sleep_pruned = self.triad.bridge.organism.consolidate_sleep_cycle(
+                self.triad.bridge.runtime.memory
+            )
+
         # 4. Store adapted latent vector in SQLite WAL ACT-R memory
         summary = signal_text or f"Multimodal latent tick ({','.join(fused['active_modalities'])})"
         self.triad.bridge.runtime.record_episode(summary, adapted_vec, role="latent_v8")
@@ -109,5 +116,6 @@ class OmniEcosystemV8:
             "plasticity": plasticity_stats,
             "tilt_deg": round(tilt_deg, 2) if tilt_deg is not None else None,
             "neurochemistry": self.triad.bridge.organism.chemistry.snapshot(),
+            "sleep_pruned_memories": sleep_pruned,
             "cognition": cognition,
         }
