@@ -34,7 +34,50 @@ async function sendAction(action){const text=document.getElementById("cmd").valu
 refreshLicense();
 const ws=new WebSocket("ws://"+location.host+"/ws");ws.onopen=()=>document.getElementById("st").textContent="LIVE STREAMING";
 ws.onmessage=(e)=>{const d=JSON.parse(e.data),v5=d.v5_cognitive||{};const v=document.getElementById("vad");v.textContent=v5.vad_running?("ON ("+v5.vad_backend+")"):"OFF";v.className="pill"+(v5.vad_running?" active":"");const s=document.getElementById("sp");s.textContent=v5.speech_detected?"DETECTED":"SILENT";s.className="pill"+(v5.speech_detected?" active":"");const t=document.getElementById("tts");t.textContent=v5.tts_speaking?"SPEAKING":"IDLE";t.className="pill"+(v5.tts_speaking?" active":"");document.getElementById("emb").textContent=v5.embed_mode||"-";document.getElementById("lat").textContent=(v5.avg_turn_latency_ms||0)+" ms ("+(v5.turns_logged||0)+" turns)";document.getElementById("actr").textContent=JSON.stringify(v5.top_actr_memories||[],null,2);document.getElementById("tel").textContent=JSON.stringify(d.telemetry||{},null,2)};
-</script></body></html>"""
+</script>
+<!-- C++11 Neural Correlates of Consciousness (NCC) Live Telemetry Card -->
+<div id="ncc-cortex-hud-card" style="background:#0d1117;border:1px solid #30363d;border-radius:10px;padding:14px;margin:12px 0;font-family:monospace;color:#c9d1d9;">
+  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+    <strong style="color:#58a6ff;">&#9889; C++11 NCC CONSCIOUSNESS TELEMETRY</strong>
+    <span id="ncc-status-badge" style="font-size:12px;padding:2px 8px;border-radius:12px;background:#238636;color:#fff;">ONLINE</span>
+  </div>
+  <div style="margin:6px 0;">
+    <div style="display:flex;justify-content:space-between;font-size:12px;"><span>Brainstem (ARAS) Arousal</span><span id="ncc-arousal-val">--%</span></div>
+    <div style="background:#21262d;height:8px;border-radius:4px;overflow:hidden;"><div id="ncc-arousal-bar" style="background:#3fb950;height:100%;width:0%;transition:width 0.4s;"></div></div>
+  </div>
+  <div style="margin:6px 0;">
+    <div style="display:flex;justify-content:space-between;font-size:12px;"><span>Claustrum Network Sync</span><span id="ncc-sync-val">--%</span></div>
+    <div style="background:#21262d;height:8px;border-radius:4px;overflow:hidden;"><div id="ncc-sync-bar" style="background:#a371f7;height:100%;width:0%;transition:width 0.4s;"></div></div>
+  </div>
+  <div style="display:flex;justify-content:space-between;font-size:12px;margin-top:8px;color:#8b949e;">
+    <span>Thalamic Gated: <strong id="ncc-gated-val" style="color:#c9d1d9;">0</strong></span>
+    <span>Recalled: <strong id="ncc-mem-val" style="color:#c9d1d9;">0</strong></span>
+    <span>Temp: <strong id="ncc-temp-val" style="color:#c9d1d9;">--&deg;C</strong></span>
+  </div>
+</div>
+<script>
+setInterval(async () => {
+  try {
+    const r = await fetch('/api/ncc');
+    const d = await r.json();
+    if (!d || d.error) return;
+    const ar = Math.round((d.brainstem_arousal || 0) * 100);
+    const sy = Math.round((d.claustrum_sync || 0) * 100);
+    document.getElementById('ncc-arousal-val').textContent = ar + '%';
+    document.getElementById('ncc-arousal-bar').style.width = ar + '%';
+    document.getElementById('ncc-sync-val').textContent = sy + '%';
+    document.getElementById('ncc-sync-bar').style.width = sy + '%';
+    document.getElementById('ncc-gated-val').textContent = d.thalamic_gated_count ?? 0;
+    document.getElementById('ncc-mem-val').textContent = d.recalled_memories ?? 0;
+    document.getElementById('ncc-temp-val').innerHTML = (d.hardware_vitals?.temperature ?? '--') + '&deg;C';
+    const badge = document.getElementById('ncc-status-badge');
+    badge.textContent = d.powered ? 'ONLINE' : 'TORPOR';
+    badge.style.background = d.powered ? '#238636' : '#da3633';
+  } catch (e) {}
+}, 3000);
+</script>
+</body>
+</html>"""
 
 def _build_payload(sys_obj: Any) -> dict:
     return {"v5_cognitive": sys_obj.get_v5_hud_snapshot() if hasattr(sys_obj, "get_v5_hud_snapshot") else {}, "telemetry": sys_obj.get_engineering_telemetry() if hasattr(sys_obj, "get_engineering_telemetry") else {}}

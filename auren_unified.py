@@ -1,3 +1,4 @@
+from core.ncc_cpp_bridge import ensure_ncc_binary
 import json, os, platform, resource, sys, threading, time, urllib.request
 from dataclasses import asdict
 from typing import Any, Dict
@@ -443,6 +444,7 @@ class UnifiedAurenSystem:
                 self.shutdown(); break
 
 if __name__ == "__main__":
+    ensure_ncc_binary()
     enforce_macos_runtime()
     app = UnifiedAurenSystem(voice_enabled="--no-voice" not in sys.argv, vision_enabled="--no-vision" not in sys.argv)
     if "--ci" in sys.argv:
