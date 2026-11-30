@@ -27,8 +27,8 @@ class AurenV6Runtime:
     def _get_ecosystem(self):
         if self._eco_v8 is None:
             try:
-                from core.omni_ecosystem_v8 import OmniEcosystemV8
-                self._eco_v8 = OmniEcosystemV8()
+                from core.omni_ecosystem_v8 import get_global_ecosystem
+                self._eco_v8 = get_global_ecosystem()
             except Exception:
                 self._eco_v8 = False
         return self._eco_v8 if self._eco_v8 is not False else None

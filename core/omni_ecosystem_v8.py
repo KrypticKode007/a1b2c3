@@ -134,3 +134,11 @@ class OmniEcosystemV8:
             "sleep_pruned_memories": sleep_pruned,
             "cognition": cognition,
         }
+
+_GLOBAL_ECO_V8 = None
+
+def get_global_ecosystem() -> OmniEcosystemV8:
+    global _GLOBAL_ECO_V8
+    if _GLOBAL_ECO_V8 is None:
+        _GLOBAL_ECO_V8 = OmniEcosystemV8()
+    return _GLOBAL_ECO_V8

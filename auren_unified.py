@@ -490,10 +490,8 @@ if __name__ == "__main__":
                     if path_clean == "/api/license": return self._send(200, "application/json", json.dumps(lm.get_status()))
                     if path_clean == "/api/v8/organism":
                         try:
-                            if not hasattr(app, '_eco_v8') or app._eco_v8 is None:
-                                from core.omni_ecosystem_v8 import OmniEcosystemV8
-                                app._eco_v8 = app.v6_runtime._get_ecosystem() if (hasattr(app, 'v6_runtime') and app.v6_runtime) else OmniEcosystemV8()
-                            eco = app._eco_v8
+                            from core.omni_ecosystem_v8 import get_global_ecosystem
+                            eco = get_global_ecosystem()
                             body = eco.triad.bridge.organism.sense_body()
                             payload = {
                                 "version": "v8.0.0",
