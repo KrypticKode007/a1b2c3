@@ -7,7 +7,7 @@ on:
     branches: [ "main" ]
 
 jobs:
-  build-cpp11:
+  build-and-test-cpp11:
     runs-on: ubuntu-latest
 
     steps:
@@ -19,11 +19,5 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y g++ make libsqlite3-dev
 
-      - name: Compile auren_ncc_engine (C++11)
-        run: make
-
-      - name: Verify --json CLI bridge output
-        run: |
-          OUTPUT=$(./auren_ncc_engine --json "CI verification stimulus")
-          echo "$OUTPUT"
-          echo "$OUTPUT" | python3 -c "import sys, json; data = json.load(sys.stdin); assert 'claustrum_sync' in data and 'brainstem_arousal' in data"
+      - name: Compile and run C++11 unit tests
+        run: make test

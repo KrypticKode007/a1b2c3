@@ -5,7 +5,7 @@ import time
 from pathlib import Path
 from typing import Any, Dict, Optional
 
-_HR_PATH = Path.home() / "Hidden-Robotics"
+_HR_PATH = Path.cwd() / "modules" / "Hidden-Robotics" if (Path.cwd() / "modules" / "Hidden-Robotics").exists() else Path.home() / "Hidden-Robotics"
 if _HR_PATH.exists() and str(_HR_PATH) not in sys.path:
     sys.path.insert(0, str(_HR_PATH))
 

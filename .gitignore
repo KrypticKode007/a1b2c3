@@ -19,3 +19,5 @@ core/forged_tools/forged_*.py
 auren_ncc_engine
 *.db
 *.o
+
+tests/test_ncc_engine

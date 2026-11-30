@@ -35,7 +35,7 @@ class OmniEcosystemV8:
     def _discover_and_mount_repos(self) -> Dict[str, str]:
         status: Dict[str, str] = {}
         for repo in SIBLING_REPOS:
-            repo_dir = (Path.cwd() if repo == "a1b2c3" else self.root / repo)
+            repo_dir = Path.cwd() if repo == 'a1b2c3' else (Path.cwd() / 'modules' / repo if (Path.cwd() / 'modules' / repo).exists() else self.root / repo)
             if repo_dir.exists():
                 if str(repo_dir) not in sys.path:
                     sys.path.insert(0, str(repo_dir))
