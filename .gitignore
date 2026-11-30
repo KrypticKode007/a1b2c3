@@ -14,3 +14,8 @@ dist/
 *.bak
 dist_apk/
 core/forged_tools/forged_*.py
+
+# C++11 NCC Engine
+auren_ncc_engine
+*.db
+*.o
