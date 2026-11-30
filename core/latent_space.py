@@ -1,3 +1,17 @@
+import sys
+from pathlib import Path
+_HSC_PATH = Path.cwd() / "modules" / "KrypticKode007-Holonomic-Sentience-Core"
+if _HSC_PATH.exists() and str(_HSC_PATH) not in sys.path:
+    sys.path.insert(0, str(_HSC_PATH))
+try:
+    from branch_10_kalman_filter import BayesianKalmanFilter
+except ImportError:
+    class BayesianKalmanFilter:
+        def __init__(self): self.estimate = 0.0
+        def filter_step(self, m: float) -> float:
+            self.estimate = 0.8 * self.estimate + 0.2 * m
+            return self.estimate
+
 import hashlib
 import math
 import struct
@@ -12,6 +26,8 @@ class UnifiedLatentSpace:
         self.dim = dim
         self.predicted_state: List[float] = [0.0] * dim
         self.last_latent: List[float] = [0.0] * dim
+        self.imu_kalman = (BayesianKalmanFilter(), BayesianKalmanFilter(), BayesianKalmanFilter())
+        self.imu_kalman[2].estimate = 9.81
 
     @staticmethod
     def normalize(vec: List[float]) -> List[float]:
@@ -33,7 +49,15 @@ class UnifiedLatentSpace:
             vec[bucket] += (b / 255.0) * math.cos(idx * 0.13)
         return self.normalize(vec)
 
+    def filter_imu(self, ax: float, ay: float, az: float) -> tuple:
+        return (
+            self.imu_kalman[0].filter_step(ax),
+            self.imu_kalman[1].filter_step(ay),
+            self.imu_kalman[2].filter_step(az),
+        )
+
     def encode_imu(self, ax: float, ay: float, az: float) -> List[float]:
+        ax, ay, az = self.filter_imu(ax, ay, az)
         """Encodes 3-axis accelerometer kinematics into harmonic basis functions in 64D."""
         vec = [0.0] * self.dim
         mag = math.sqrt(ax * ax + ay * ay + az * az) or 9.81
