@@ -1,0 +1,64 @@
+import struct
+from core.motor_babbler import MotorBabbler, build_v8_watchdog_packet
+from core.dream_consolidator import DreamConsolidator
+from core.metabolic_governor import MetabolicGovernor
+from core.parasitic_slam import ParasiticSpatialMirror
+
+
+def _esp32_cobs_decode(enc: bytes) -> bytes:
+    """Exact Python mirror of firmware/auren_uart_receiver.ino decodeAndApply()."""
+    if enc.endswith(b"\x00"):
+        enc = enc[:-1]
+    dec = bytearray()
+    i = 0
+    while i < len(enc):
+        code = enc[i]
+        i += 1
+        if code == 0:
+            break
+        for _ in range(1, code):
+            if i < len(enc):
+                dec.append(enc[i])
+                i += 1
+        if code < 0xFF and i < len(enc):
+            dec.append(0)
+    return bytes(dec)
+
+
+def test_cobs_esp32_packet_roundtrip():
+    pkt = build_v8_watchdog_packet(estop=False, linear_x=0.25, angular_z=-0.5)
+    assert pkt.endswith(b"\x00")
+    raw = _esp32_cobs_decode(pkt)
+    magic, flags, lin, ang = struct.unpack("<BBff", raw[:10])
+    assert magic == 0xAA
+    assert flags == 0x00
+    assert abs(lin - 0.25) < 1e-5
+    assert abs(ang - (-0.5)) < 1e-5
+
+
+def test_motor_babbler_tilt_estop():
+    sent = []
+    # Tilt > 25 deg (az=5.0, ax=8.5 -> ~59.5 deg) must immediately trigger E-Stop
+    babbler = MotorBabbler(sent.append, lambda: {"ax": 8.5, "ay": 0.0, "az": 5.0, "gz": 0.0})
+    res = babbler.run_babble_sequence()
+    assert res["status"] == "estop_tilt"
+    assert len(sent) >= 1
+
+
+def test_metabolic_ast_sandbox_blocks_danger():
+    gov = MetabolicGovernor()
+    bad = gov.gate_and_verify_patch("import os\nos.system('rm -rf /')")
+    assert bad["approved"] is False
+
+
+def test_parasitic_slam_and_mirror():
+    psm = ParasiticSpatialMirror()
+    cell = psm.step_dead_reckoning(0.5, 0.0, 1.0, b"frame_1")
+    assert cell.startswith("place_")
+    vec = psm.mirror_project_64d("move forward now")
+    assert len(vec) == 64
+
+
+def test_dream_consolidator_cycle():
+    res = DreamConsolidator().run_sleep_cycle()
+    assert res["status"] == "consolidated"
