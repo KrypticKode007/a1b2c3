@@ -16,6 +16,7 @@ from core.v9_hardware_bridge import DualSpinalLink
 from core.episodic_logger import log_interaction_episode
 from core.v10_swarm_curiosity import SwarmCuriosityEngine, SWARM_PORT
 from core.v11_patrol_tracker import VisualPatrolTracker
+from core.voice_intent_router import route_embodiment_intent
 
 
 HUD_HTML = """<!DOCTYPE html>
@@ -53,6 +54,7 @@ HUD_HTML = """<!DOCTYPE html>
     <button style="background:#40c4ff;" onclick="triggerV9('/v11/patrol','Patrolling waypoint...')">Patrol</button>
     <button style="background:#ea80fc;" onclick="triggerV9('/v11/track','Tracking target...')">Track</button>
     <button style="background:#ff5252;color:#fff;" onclick="triggerV9('/v11/autopilot','Toggling Autopilot...')">Autopilot</button>
+    <button id="liveCamBtn" style="background:#00e5ff;" onclick="toggleLiveCam()">Live Cam</button>
   </div>
   <div id="v9card" class="card" style="border-color:#69f0ae66;color:#b9f6ca;">v9.0 Autonomic: initializing...</div>
   <div class="card"><label><input type="checkbox" id="tts" checked> Voice Output (TTS)</label></div>
@@ -173,6 +175,43 @@ async function triggerV9(endpoint, label){
   const r = await fetch(endpoint, {method:'POST'});
   const d = await r.json();
   el.innerText = 'v9.0 RESULT: ' + JSON.stringify(d);
+}
+let liveCamStream = null;
+let liveCamTimer = null;
+async function toggleLiveCam(){
+  const btn = document.getElementById('liveCamBtn');
+  const card = document.getElementById('v9card');
+  if(liveCamTimer){
+    clearInterval(liveCamTimer); liveCamTimer = null;
+    if(liveCamStream){ liveCamStream.getTracks().forEach(t => t.stop()); liveCamStream = null; }
+    btn.innerText = 'Live Cam'; btn.style.background = '#00e5ff';
+    card.innerText = 'Live CameraX stream stopped.';
+    return;
+  }
+  if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){
+    card.innerText = 'CameraX WebView stream unavailable on this host.';
+    return;
+  }
+  try{
+    liveCamStream = await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'}});
+    const vid = document.createElement('video');
+    vid.srcObject = liveCamStream; await vid.play();
+    const sc = document.createElement('canvas'); sc.width = 160; sc.height = 120;
+    const ctx = sc.getContext('2d');
+    btn.innerText = 'Stop Cam'; btn.style.background = '#ff9100';
+    liveCamTimer = setInterval(async () => {
+      if(manualEstop) return;
+      ctx.drawImage(vid, 0, 0, 160, 120);
+      const b64 = sc.toDataURL('image/jpeg', 0.5);
+      const r = await fetch('/v11/track', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({image_b64:b64})});
+      if(r.ok){
+        const d = await r.json();
+        card.innerText = `LIVE TRACK | Offset: ${d.plan.offset_x} | Yaw: ${d.plan.twist.angular_z}`;
+      }
+    }, 600);
+  }catch(e){
+    card.innerText = 'Camera permission denied or busy.';
+  }
 }
 setInterval(pollStatus, 2000); pollStatus();
 </script>
@@ -332,6 +371,34 @@ def create_server(runtime: AurenRuntime, host: str = "127.0.0.1", port: int = 87
             if self.path == "/estop":
                 self._send_json(200, runtime.set_manual_estop(bool(payload.get("engaged", True))))
             elif self.path == "/tick":
+                intent_res = route_embodiment_intent(
+                    text=payload.get("text", ""),
+                    runtime=runtime,
+                    slam=_SLAM_WATCHDOG,
+                    swarm=_SWARM_ENGINE,
+                    tracker=_PATROL_TRACKER,
+                    spinal_link_cls=DualSpinalLink,
+                    tilt_fn=lambda: read_device_tilt() if runtime.use_live_sensors else {"roll_deg": 0.0, "pitch_deg": 0.0},
+                )
+                if intent_res is not None:
+                    ep = log_interaction_episode(
+                        prompt=payload.get("text", ""),
+                        response=intent_res["spoken_ack"],
+                        utility_score=0.92,
+                        estop_engaged=bool(runtime.manual_estop),
+                    )
+                    self._send_json(200, {
+                        "reply": intent_res["spoken_ack"],
+                        "selected_action": intent_res["intent"],
+                        "utility_score": 0.92,
+                        "estop_engaged": runtime.manual_estop,
+                        "tts_spoken": False,
+                        "ros2_broadcast": False,
+                        "uart_packet_hex": "",
+                        "voice_intent": intent_res,
+                        "episodic_memory": ep,
+                    })
+                    return
                 looming = {"looming_estop": False, "delta_score": 0.0}
                 if payload.get("image_b64"):
                     raw_b64 = payload["image_b64"].split(",", 1)[-1]

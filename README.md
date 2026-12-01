@@ -69,3 +69,7 @@ nohup python3 -u auren_unified.py --server --no-voice --no-vision > auren_server
 * **One-Command ESP32 Flasher (`scripts/flash_esp32.sh`):** Compiles and uploads `firmware/auren_uart_receiver.ino` to ESP32-WROOM-32 + TB6612FNG hardware.
 
 * **Hands-Free Autopilot Loop (`POST /v11/autopilot`):** Continuously chains SLAM Patrol, Thermal Gating, E-Stop Interlocks, and Charging Dream Consolidation.
+
+## Voice Embodiment Router & Live CameraX Stream (`v12.0.0` — `core/voice_intent_router.py`)
+* **Natural-Language Voice Command Routing (`POST /tick`):** Intercepts spoken or typed commands (*"start patrol"*, *"follow me"*, *"explore room"*, *"dream now"*, *"engage autopilot"*, *"emergency stop"*) for low-latency actuator execution without waiting on LLM generation.
+* **Continuous Live CameraX Vision Loop (`HUD Live Cam`):** Streams periodic environment camera frames into `POST /v11/track` and the optical-looming E-Stop reflex.
