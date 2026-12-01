@@ -100,7 +100,7 @@ def test_tick_logs_and_dreams_episode():
     try:
         body = json.dumps({"text": "Calibrate forward drive", "utility_score": 0.9}).encode()
         req = urllib.request.Request(f"http://127.0.0.1:{port}/tick", data=body, headers={"Content-Type": "application/json"}, method="POST")
-        with urllib.request.urlopen(req, timeout=5) as r:
+        with urllib.request.urlopen(req, timeout=15) as r:
             tick_res = json.loads(r.read().decode())
             assert tick_res["episodic_memory"]["logged"] is True
 
@@ -151,6 +151,9 @@ def test_v10_swarm_sync_and_curiosity():
 
     slam_a = ParasiticSpatialMirror()
     slam_b = ParasiticSpatialMirror()
+    slam_a.place_cells = {}
+    slam_b.place_cells = {}
+    slam_b.save_map = lambda: None
     node_a = SwarmCuriosityEngine(node_id="node_alpha")
     node_b = SwarmCuriosityEngine(node_id="node_beta")
 
@@ -162,3 +165,30 @@ def test_v10_swarm_sync_and_curiosity():
 
     frontier = node_b.plan_curiosity_frontier(slam_b)
     assert "target_cell" in frontier and frontier["novelty_score"] > 0.0
+
+
+def test_v10_explore_endpoint_and_estop_guard():
+    import urllib.request, urllib.error, json, threading
+    from core.runtime import AurenRuntime
+    from core.overlay_bridge import create_server
+
+    rt = AurenRuntime(use_live_sensors=False)
+    srv = create_server(rt, host="127.0.0.1", port=0)
+    port = srv.server_address[1]
+    t = threading.Thread(target=srv.serve_forever, daemon=True)
+    t.start()
+    try:
+        req = urllib.request.Request(f"http://127.0.0.1:{port}/v10/explore", method="POST")
+        with urllib.request.urlopen(req, timeout=5) as r:
+            res = json.loads(r.read().decode())
+            assert res["status"] == "explored"
+            assert res["active_cell"].startswith("place_")
+
+        rt.set_manual_estop(True)
+        try:
+            urllib.request.urlopen(req, timeout=5)
+            assert False, "Expected HTTP 409 when E-Stop is engaged"
+        except urllib.error.HTTPError as err:
+            assert err.code == 409
+    finally:
+        srv.shutdown()

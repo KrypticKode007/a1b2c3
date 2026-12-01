@@ -58,3 +58,7 @@ nohup python3 -u auren_unified.py --server --no-voice --no-vision > auren_server
 ## Swarm Mesh & Curiosity Exploration (`v10.0.0` — `core/v10_swarm_curiosity.py`)
 * **Multi-Organism Place-Cell Fusion (`/v10/swarm`):** Exchanges Hippocampal Place Cell visual signatures and poses across peer Auren nodes so newly booted organisms inherit spatial maps instantly.
 * **Intrinsic Curiosity Frontier Planner (`/v10`):** Computes novelty gradients across adjacent Entorhinal grid cells and outputs safe `Twist` exploration vectors when idle.
+
+### v10.1.0 Upgrades
+* **UDP Broadcast Auto-Discovery (`UDP 8767`):** Background `SO_BROADCAST` mesh automatically discovers peer Auren phones on Wi-Fi and fuses Hippocampal Place Cell maps.
+* **HUD Explore Button (`POST /v10/explore`):** Dispatches curiosity frontier `Twist` exploration bursts over 50Hz COBS while honoring E-Stop interlocks.

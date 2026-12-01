@@ -1,6 +1,7 @@
 import argparse
 import base64
 import json
+import time
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from typing import Any
 
@@ -10,10 +11,10 @@ from core.uart_bridge import find_serial_port
 from core.dream_consolidator import DreamConsolidator
 from core.metabolic_governor import MetabolicGovernor
 from core.parasitic_slam import ParasiticSpatialMirror
-from core.motor_babbler import MotorBabbler
+from core.motor_babbler import MotorBabbler, build_v8_watchdog_packet
 from core.v9_hardware_bridge import DualSpinalLink
 from core.episodic_logger import log_interaction_episode
-from core.v10_swarm_curiosity import SwarmCuriosityEngine
+from core.v10_swarm_curiosity import SwarmCuriosityEngine, SWARM_PORT
 
 
 HUD_HTML = """<!DOCTYPE html>
@@ -47,6 +48,7 @@ HUD_HTML = """<!DOCTYPE html>
     <button style="background:#4fc3f7;" onclick="sendTick(true)">Forge</button>
     <button style="background:#69f0ae;" onclick="triggerV9('/v9/babble','Babbling 50Hz...')">Babble</button>
     <button style="background:#b388ff;" onclick="triggerV9('/v9/dream','Dreaming...')">Dream</button>
+    <button style="background:#ffab40;" onclick="triggerV9('/v10/explore','Exploring frontier...')">Explore</button>
   </div>
   <div id="v9card" class="card" style="border-color:#69f0ae66;color:#b9f6ca;">v9.0 Autonomic: initializing...</div>
   <div class="card"><label><input type="checkbox" id="tts" checked> Voice Output (TTS)</label></div>
@@ -207,6 +209,8 @@ def create_server(runtime: AurenRuntime, host: str = "127.0.0.1", port: int = 87
             elif self.path == "/v10":
                 self._send_json(200, {
                     "node_id": _SWARM_ENGINE.node_id,
+                    "udp_mesh_port": SWARM_PORT,
+                    "peer_count": len(_SWARM_ENGINE.peers),
                     "peers": _SWARM_ENGINE.peers,
                     "frontier": _SWARM_ENGINE.plan_curiosity_frontier(_SLAM_WATCHDOG),
                 })
@@ -224,6 +228,22 @@ def create_server(runtime: AurenRuntime, host: str = "127.0.0.1", port: int = 87
                 self._send_json(404, {"error": "not_found"})
 
         def do_POST(self) -> None:
+            if self.path == "/v10/explore":
+                if runtime.manual_estop:
+                    self._send_json(409, {"status": "blocked_by_estop"})
+                    return
+                frontier = _SWARM_ENGINE.plan_curiosity_frontier(_SLAM_WATCHDOG)
+                tw = frontier["suggested_twist"]
+                link = DualSpinalLink()
+                drive_pkt = build_v8_watchdog_packet(False, tw["linear_x"], tw["angular_z"])
+                for _ in range(12):  # 240ms @ 50Hz keeps ESP32 100ms deadman fed
+                    link.send_cobs(drive_pkt)
+                    time.sleep(0.02)
+                link.send_cobs(build_v8_watchdog_packet(False, 0.0, 0.0))
+                cell = _SLAM_WATCHDOG.step_dead_reckoning(tw["linear_x"], tw["angular_z"], 0.24)
+                _SLAM_WATCHDOG.save_map()
+                self._send_json(200, {"status": "explored", "active_cell": cell, "frontier": frontier})
+                return
             if self.path == "/v10/swarm":
                 length = int(self.headers.get("Content-Length", "0"))
                 raw_b = self.rfile.read(length) if length > 0 else b"{}"
@@ -288,6 +308,7 @@ if __name__ == "__main__":
     args = parser.parse_args()
 
     rt = AurenRuntime(enable_voice=True, enable_vision=False, use_live_sensors=not args.mock)
+    _SWARM_ENGINE.start_udp_mesh(_SLAM_WATCHDOG, lambda: MetabolicGovernor().evaluate_policy()["mode"])
     srv = create_server(rt, host=args.host, port=args.port)
     print(f"Auren Overlay Bridge listening on http://{args.host}:{args.port} (mock={args.mock})")
     srv.serve_forever()

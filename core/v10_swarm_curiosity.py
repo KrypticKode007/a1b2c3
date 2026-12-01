@@ -1,5 +1,5 @@
-import os, json, time, math, socket, hashlib
-from pathlib import Path
+import os, json, time, math, socket, hashlib, threading
+from typing import Callable
 from core.parasitic_slam import ParasiticSpatialMirror
 
 SWARM_PORT = int(os.getenv("AUREN_SWARM_PORT", "8767"))
@@ -7,11 +7,12 @@ NODE_ID = hashlib.blake2b(socket.gethostname().encode(), digest_size=4).hexdiges
 
 
 class SwarmCuriosityEngine:
-    """v10.0: Multi-organism UDP mesh sync + intrinsic curiosity frontier planner."""
+    """v10.1: Multi-organism UDP broadcast mesh + intrinsic curiosity frontier planner."""
 
     def __init__(self, node_id: str = NODE_ID):
         self.node_id = node_id
         self.peers: dict[str, dict] = {}
+        self._mesh_running = False
 
     def build_beacon(self, slam: ParasiticSpatialMirror, mode: str) -> bytes:
         payload = {
@@ -25,12 +26,19 @@ class SwarmCuriosityEngine:
         return json.dumps(payload).encode("utf-8")
 
     def ingest_peer_beacon(self, raw_bytes: bytes, slam: ParasiticSpatialMirror) -> dict:
-        msg = json.loads(raw_bytes.decode("utf-8"))
+        try:
+            msg = json.loads(raw_bytes.decode("utf-8"))
+        except Exception:
+            return {"merged": 0}
         if msg.get("proto") != "AUREN_V10_SWARM" or msg.get("node_id") == self.node_id:
             return {"merged": 0}
 
         pid = msg["node_id"]
-        self.peers[pid] = {"last_seen": time.time(), "mode": msg.get("mode", "UNKNOWN"), "pose": msg.get("pose", {})}
+        self.peers[pid] = {
+            "last_seen": round(time.time(), 2),
+            "mode": msg.get("mode", "UNKNOWN"),
+            "pose": msg.get("pose", {}),
+        }
 
         merged = 0
         for cell_id, cell_data in msg.get("place_cells", {}).items():
@@ -71,8 +79,50 @@ class SwarmCuriosityEngine:
             "target_xy": [tx, ty],
             "target_yaw_rad": yaw_target,
             "novelty_score": novelty_score,
-            "suggested_twist": {"linear_x": 0.15, "angular_z": round(max(-0.6, min(0.6, yaw_target - slam.pose["yaw"])), 3)},
+            "suggested_twist": {
+                "linear_x": 0.15,
+                "angular_z": round(max(-0.6, min(0.6, yaw_target - slam.pose["yaw"])), 3),
+            },
         }
+
+    def start_udp_mesh(
+        self,
+        slam: ParasiticSpatialMirror,
+        mode_fn: Callable[[], str] = lambda: "HOMEOSTATIC_OPTIMAL",
+        port: int = SWARM_PORT,
+        broadcast_interval: float = 5.0,
+    ) -> None:
+        if self._mesh_running:
+            return
+        self._mesh_running = True
+
+        def _rx_loop():
+            sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+            sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+            try:
+                sock.bind(("0.0.0.0", port))
+            except Exception:
+                return
+            while self._mesh_running:
+                try:
+                    data, _ = sock.recvfrom(8192)
+                    self.ingest_peer_beacon(data, slam)
+                except Exception:
+                    time.sleep(0.2)
+
+        def _tx_loop():
+            sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+            sock.setsockopt(socket.SOL_SOCKET, socket.SO_BROADCAST, 1)
+            while self._mesh_running:
+                try:
+                    pkt = self.build_beacon(slam, mode_fn())
+                    sock.sendto(pkt, ("255.255.255.255", port))
+                except Exception:
+                    pass
+                time.sleep(broadcast_interval)
+
+        threading.Thread(target=_rx_loop, name="auren-swarm-rx", daemon=True).start()
+        threading.Thread(target=_tx_loop, name="auren-swarm-tx", daemon=True).start()
 
 
 if __name__ == "__main__":
