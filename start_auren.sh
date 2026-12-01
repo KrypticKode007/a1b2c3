@@ -17,3 +17,7 @@ echo "=== Ollama Models ==="
 ollama list
 echo "=== Bridge Status ==="
 curl -s http://localhost:8765/status && echo ""
+
+# --- v9.0 Spinal Bridge & Shade Controls ---
+nohup python3 -u -m core.v9_hardware_bridge > auren_v9_hw.log 2>&1 &
+bash scripts/v9_shade_controls.sh || true
