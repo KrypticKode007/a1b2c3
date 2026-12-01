@@ -54,3 +54,7 @@ nohup python3 -u auren_unified.py --server --no-voice --no-vision > auren_server
 | **50Hz Motor Babbling (`/v9/babble`)** | Full COBS `<BBff` Calibration | `calibrated` (`3312.72 ms`) |
 | **Optical-Looming Reflex (`/tick`)** | Visual Collision Cutoff | `triggered=True` (`delta=1.0`) |
 | **Circadian Dream Cycle (`/v9/dream`)** | Sandboxed SQLite Replay + Ollama Export | `cycle #18` (`1741.56 ms`) |
+
+## Swarm Mesh & Curiosity Exploration (`v10.0.0` — `core/v10_swarm_curiosity.py`)
+* **Multi-Organism Place-Cell Fusion (`/v10/swarm`):** Exchanges Hippocampal Place Cell visual signatures and poses across peer Auren nodes so newly booted organisms inherit spatial maps instantly.
+* **Intrinsic Curiosity Frontier Planner (`/v10`):** Computes novelty gradients across adjacent Entorhinal grid cells and outputs safe `Twist` exploration vectors when idle.

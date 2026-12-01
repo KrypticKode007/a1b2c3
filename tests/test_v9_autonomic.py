@@ -143,3 +143,22 @@ def test_optical_looming_estop_reflex():
     r2 = psm.detect_optical_looming(bytes([240] * 512))
     assert r2["looming_estop"] is True
     assert r2["delta_score"] >= 0.40
+
+
+def test_v10_swarm_sync_and_curiosity():
+    from core.parasitic_slam import ParasiticSpatialMirror
+    from core.v10_swarm_curiosity import SwarmCuriosityEngine
+
+    slam_a = ParasiticSpatialMirror()
+    slam_b = ParasiticSpatialMirror()
+    node_a = SwarmCuriosityEngine(node_id="node_alpha")
+    node_b = SwarmCuriosityEngine(node_id="node_beta")
+
+    slam_a.step_dead_reckoning(1.5, 0.0, 1.0, b"hallway_landmark")
+    beacon = node_a.build_beacon(slam_a, "HOMEOSTATIC_OPTIMAL")
+    sync_res = node_b.ingest_peer_beacon(beacon, slam_b)
+    assert sync_res["peer_id"] == "node_alpha"
+    assert sync_res["merged"] >= 1
+
+    frontier = node_b.plan_curiosity_frontier(slam_b)
+    assert "target_cell" in frontier and frontier["novelty_score"] > 0.0

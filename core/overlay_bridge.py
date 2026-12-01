@@ -13,6 +13,7 @@ from core.parasitic_slam import ParasiticSpatialMirror
 from core.motor_babbler import MotorBabbler
 from core.v9_hardware_bridge import DualSpinalLink
 from core.episodic_logger import log_interaction_episode
+from core.v10_swarm_curiosity import SwarmCuriosityEngine
 
 
 HUD_HTML = """<!DOCTYPE html>
@@ -174,6 +175,7 @@ setInterval(pollStatus, 2000); pollStatus();
 
 
 _SLAM_WATCHDOG = ParasiticSpatialMirror()
+_SWARM_ENGINE = SwarmCuriosityEngine()
 
 
 class ReusableHTTPServer(HTTPServer):
@@ -202,6 +204,12 @@ def create_server(runtime: AurenRuntime, host: str = "127.0.0.1", port: int = 87
                     "uart_port": (find_serial_port() or "none") if runtime.use_live_sensors else "mock",
                     "tilt": read_device_tilt() if runtime.use_live_sensors else {"roll_deg": 0.0, "pitch_deg": 0.0},
                 })
+            elif self.path == "/v10":
+                self._send_json(200, {
+                    "node_id": _SWARM_ENGINE.node_id,
+                    "peers": _SWARM_ENGINE.peers,
+                    "frontier": _SWARM_ENGINE.plan_curiosity_frontier(_SLAM_WATCHDOG),
+                })
             elif self.path == "/v9":
                 gov = MetabolicGovernor().evaluate_policy()
                 slam = ParasiticSpatialMirror()
@@ -216,6 +224,11 @@ def create_server(runtime: AurenRuntime, host: str = "127.0.0.1", port: int = 87
                 self._send_json(404, {"error": "not_found"})
 
         def do_POST(self) -> None:
+            if self.path == "/v10/swarm":
+                length = int(self.headers.get("Content-Length", "0"))
+                raw_b = self.rfile.read(length) if length > 0 else b"{}"
+                self._send_json(200, _SWARM_ENGINE.ingest_peer_beacon(raw_b, _SLAM_WATCHDOG))
+                return
             if self.path == "/v9/dream":
                 self._send_json(200, DreamConsolidator().run_sleep_cycle())
                 return
