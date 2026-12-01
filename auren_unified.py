@@ -443,7 +443,20 @@ class UnifiedAurenSystem:
             except (KeyboardInterrupt, EOFError):
                 self.shutdown(); break
 
+
+# --- v9.0 Autonomic Organism Hook ---
+def _start_v9_autonomic_daemon():
+    import asyncio, threading
+    from core.v9_autonomic_loop import autonomic_heartbeat
+    def _runner():
+        loop = asyncio.new_event_loop()
+        asyncio.set_event_loop(loop)
+        loop.run_until_complete(autonomic_heartbeat(15.0))
+    t = threading.Thread(target=_runner, name="auren-v9-autonomic", daemon=True)
+    t.start()
+
 if __name__ == "__main__":
+    _start_v9_autonomic_daemon()
     ensure_ncc_binary()
     enforce_macos_runtime()
     app = UnifiedAurenSystem(voice_enabled="--no-voice" not in sys.argv, vision_enabled="--no-vision" not in sys.argv)

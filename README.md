@@ -39,3 +39,9 @@ nohup python3 -u auren_unified.py --server --no-voice --no-vision > auren_server
 * **Mirror Neuron System (`core/mirror_system.py`):** Projects observed user speech/actions into Auren's 64D latent motor space to infer intent.
 * **Hippocampal Spatial Map (`core/hippocampus_map.py`):** Entorhinal Grid Cells and Hippocampal Place Cells for spatial room/GPS memory.
 * **3-Axis Bayesian Kalman Filter (`core/latent_space.py`):** Vestibular IMU tremor filtering mounted from `Holonomic-Sentience-Core`.
+
+## Autonomic v9.0 Subsystems (`core/v9_autonomic_loop.py`)
+* **Circadian Dreaming & Replay Consolidator (`core/dream_consolidator.py`):** Prunes rank-4 LoRA drift during charging/high-Adenosine sleep cycles, replays high-Dopamine/Cortisol episodes from SQLite WAL inside an `rlimit` sandbox, and exports `Modelfile.dream` to Ollama.
+* **Zero-URDF Motor Babbling (`core/motor_babbler.py`):** 5-second 50Hz COBS UART micro-pulse self-calibration measuring real-world IMU acceleration/yaw gains inside a 25° tilt safety envelope.
+* **Metabolic-Gated Self-Healing Governor (`core/metabolic_governor.py`):** Modulates synthetic Cortisol/GABA throttling from Android CPU thermals and battery vitals to gate multi-agent DAG spawns and AST-verified JIT patches.
+* **Parasitic Spatial & Mirror SLAM (`core/parasitic_slam.py`):** Fuses dead-reckoning pose with CameraX visual hashes into Hippocampal Place Cells and projects user speech/motion into 64D mirror-neuron intent vectors.
