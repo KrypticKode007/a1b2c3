@@ -112,3 +112,24 @@ def test_tick_logs_and_dreams_episode():
             assert (Path.home() / ".auren" / "Modelfile.dream").exists()
     finally:
         srv.shutdown()
+
+
+def test_dual_spinal_link_udp_broadcast(monkeypatch):
+    import socket
+    from core.v9_hardware_bridge import DualSpinalLink
+    from core.motor_babbler import build_v8_watchdog_packet
+
+    sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    sock.bind(("127.0.0.1", 0))
+    sock.settimeout(1.0)
+    port = sock.getsockname()[1]
+
+    monkeypatch.setattr("core.v9_hardware_bridge.UDP_HOST", "127.0.0.1")
+    monkeypatch.setattr("core.v9_hardware_bridge.UDP_PORT", port)
+
+    link = DualSpinalLink()
+    pkt = build_v8_watchdog_packet(False, 0.3, 0.1)
+    link.send_cobs(pkt)
+    received, _ = sock.recvfrom(64)
+    sock.close()
+    assert received == pkt
