@@ -11,6 +11,7 @@ from core.metabolic_governor import MetabolicGovernor
 from core.parasitic_slam import ParasiticSpatialMirror
 from core.motor_babbler import MotorBabbler
 from core.v9_hardware_bridge import DualSpinalLink
+from core.episodic_logger import log_interaction_episode
 
 
 HUD_HTML = """<!DOCTYPE html>
@@ -233,7 +234,15 @@ def create_server(runtime: AurenRuntime, host: str = "127.0.0.1", port: int = 87
             if self.path == "/estop":
                 self._send_json(200, runtime.set_manual_estop(bool(payload.get("engaged", True))))
             elif self.path == "/tick":
-                self._send_json(200, runtime.process_cycle(payload))
+                result = runtime.process_cycle(payload)
+                ep = log_interaction_episode(
+                    prompt=payload.get("text", ""),
+                    response=result.get("reply", ""),
+                    utility_score=result.get("utility_score", 0.5),
+                    estop_engaged=bool(result.get("estop_engaged", False)),
+                )
+                result["episodic_memory"] = ep
+                self._send_json(200, result)
             else:
                 self._send_json(404, {"error": "not_found"})
 

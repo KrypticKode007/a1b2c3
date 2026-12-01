@@ -84,3 +84,31 @@ def test_overlay_bridge_v9_routes():
             assert dream["status"] == "consolidated"
     finally:
         srv.shutdown()
+
+
+def test_tick_logs_and_dreams_episode():
+    import urllib.request, json, threading
+    from pathlib import Path
+    from core.runtime import AurenRuntime
+    from core.overlay_bridge import create_server
+
+    rt = AurenRuntime(use_live_sensors=False)
+    srv = create_server(rt, host="127.0.0.1", port=0)
+    port = srv.server_address[1]
+    t = threading.Thread(target=srv.serve_forever, daemon=True)
+    t.start()
+    try:
+        body = json.dumps({"text": "Calibrate forward drive", "utility_score": 0.9}).encode()
+        req = urllib.request.Request(f"http://127.0.0.1:{port}/tick", data=body, headers={"Content-Type": "application/json"}, method="POST")
+        with urllib.request.urlopen(req, timeout=5) as r:
+            tick_res = json.loads(r.read().decode())
+            assert tick_res["episodic_memory"]["logged"] is True
+
+        dreq = urllib.request.Request(f"http://127.0.0.1:{port}/v9/dream", method="POST")
+        with urllib.request.urlopen(dreq, timeout=5) as r:
+            dream_res = json.loads(r.read().decode())
+            assert dream_res["status"] == "consolidated"
+            assert dream_res["episodes"] >= 1
+            assert (Path.home() / ".auren" / "Modelfile.dream").exists()
+    finally:
+        srv.shutdown()

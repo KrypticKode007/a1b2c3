@@ -1,12 +1,20 @@
-// LifeBook Gen-1: Auren v8.0.0 921600 bps COBS UART Receiver (ESP32 / Arduino)
-// Supports both v8.0.0 10-byte <BBff (0xAA) Watchdog packets and legacy 19-byte 'AU' packets
-// Includes a 100ms hardware deadman timeout if serial packets stop arriving.
+// Auren v9.1.0: 921600 bps COBS UART Differential-Drive Motor Controller (ESP32 / Arduino)
+// Frame: [0xAA, flags (0x01=ESTOP), float32 linear_x (-1..1), float32 angular_z (-2..2)]
 
 #include <Arduino.h>
 #include <math.h>
 #include <string.h>
 
-const int LED_PIN = 2; // Onboard LED on ESP32 / ESP8266 (use 13 for Arduino Uno)
+const int LED_PIN   = 2;
+const int L_PWM_PIN = 25;
+const int L_IN1_PIN = 26;
+const int L_IN2_PIN = 27;
+const int R_PWM_PIN = 32;
+const int R_IN1_PIN = 33;
+const int R_IN2_PIN = 14;
+
+const int MIN_PWM = 35;
+const float TRACK_HALF_WIDTH = 0.25f;
 const unsigned long DEADMAN_TIMEOUT_MS = 100;
 
 uint8_t rxBuf[64];
@@ -14,20 +22,44 @@ size_t rxIdx = 0;
 unsigned long lastValidPacketMs = 0;
 bool estopEngaged = true;
 
+void driveChannel(int pwmPin, int in1Pin, int in2Pin, float normCmd) {
+  float mag = fabs(normCmd);
+  if (mag < 0.01f) {
+    digitalWrite(in1Pin, LOW);
+    digitalWrite(in2Pin, LOW);
+    analogWrite(pwmPin, 0);
+    return;
+  }
+  digitalWrite(in1Pin, normCmd > 0.0f ? HIGH : LOW);
+  digitalWrite(in2Pin, normCmd > 0.0f ? LOW : HIGH);
+  float clamped = mag > 1.0f ? 1.0f : mag;
+  analogWrite(pwmPin, MIN_PWM + (int)(clamped * (255 - MIN_PWM)));
+}
+
 void applyActuators(bool estop, float linear_x, float angular_z) {
   estopEngaged = estop;
   if (estop || (fabs(linear_x) < 0.005f && fabs(angular_z) < 0.005f)) {
-    digitalWrite(LED_PIN, LOW);  // Motors zeroed / safe idle
-  } else {
-    digitalWrite(LED_PIN, HIGH); // Active verified drive command
+    driveChannel(L_PWM_PIN, L_IN1_PIN, L_IN2_PIN, 0.0f);
+    driveChannel(R_PWM_PIN, R_IN1_PIN, R_IN2_PIN, 0.0f);
+    digitalWrite(LED_PIN, LOW);
+    return;
   }
+  float leftCmd  = linear_x - (angular_z * TRACK_HALF_WIDTH);
+  float rightCmd = linear_x + (angular_z * TRACK_HALF_WIDTH);
+  float maxMag = fmax(fabs(leftCmd), fabs(rightCmd));
+  if (maxMag > 1.0f) {
+    leftCmd  /= maxMag;
+    rightCmd /= maxMag;
+  }
+  driveChannel(L_PWM_PIN, L_IN1_PIN, L_IN2_PIN, leftCmd);
+  driveChannel(R_PWM_PIN, R_IN1_PIN, R_IN2_PIN, rightCmd);
+  digitalWrite(LED_PIN, HIGH);
 }
 
 void decodeAndApply(uint8_t* enc, size_t len) {
   if (len < 10) return;
   uint8_t dec[64];
   size_t outIdx = 0, i = 0;
-
   while (i < len && outIdx < sizeof(dec)) {
     uint8_t code = enc[i++];
     if (code == 0) break;
@@ -38,31 +70,22 @@ void decodeAndApply(uint8_t* enc, size_t len) {
       dec[outIdx++] = 0;
     }
   }
-
-  // 1. v8.0.0 50Hz Watchdog Frame: [0xAA, flags, float32 linear, float32 angular]
-  if (outIdx >= 10 && dec == 0xAA) {
-    bool estop = (dec & 0x01) != 0;
+  if (outIdx >= 10 && dec[0] == 0xAA) {
+    bool estop = (dec[1] & 0x01) != 0;
     float lin = 0.0f, ang = 0.0f;
-    memcpy(&lin, &dec, sizeof(float));
-    memcpy(&ang, &dec, sizeof(float));
+    memcpy(&lin, &dec[2], sizeof(float));
+    memcpy(&ang, &dec[6], sizeof(float));
     lastValidPacketMs = millis();
     applyActuators(estop, lin, ang);
-    return;
-  }
-
-  // 2. Legacy v5.x Frame: ['A', 'U', estop, 4x float32]
-  if (outIdx >= 19 && dec == 'A' && dec == 'U') {
-    bool estop = (dec == 1);
-    float m0 = 0.0f;
-    memcpy(&m0, &dec, sizeof(float));
-    lastValidPacketMs = millis();
-    applyActuators(estop, m0, 0.0f);
   }
 }
 
 void setup() {
-  pinMode(LED_PIN, OUTPUT);
-  digitalWrite(LED_PIN, LOW);
+  int pins[] = {LED_PIN, L_PWM_PIN, L_IN1_PIN, L_IN2_PIN, R_PWM_PIN, R_IN1_PIN, R_IN2_PIN};
+  for (int p : pins) {
+    pinMode(p, OUTPUT);
+    digitalWrite(p, LOW);
+  }
   Serial.begin(921600);
 }
 
@@ -78,8 +101,6 @@ void loop() {
       rxIdx = 0;
     }
   }
-
-  // Hardware-level deadman cutoff if USB/UART link drops for >100ms
   if (!estopEngaged && (millis() - lastValidPacketMs > DEADMAN_TIMEOUT_MS)) {
     applyActuators(true, 0.0f, 0.0f);
   }
