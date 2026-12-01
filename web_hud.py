@@ -76,6 +76,28 @@ setInterval(async () => {
   } catch (e) {}
 }, 3000);
 </script>
+
+<!-- AUREN_V9_HUD_WIDGET -->
+<div id="auren-v9-bar" style="position:fixed;bottom:12px;right:12px;z-index:9999;background:rgba(15,20,28,0.92);border:1px solid #00f0ff;border-radius:10px;padding:8px 10px;font-family:monospace;color:#e0f7fa;display:flex;gap:6px;align-items:center;">
+  <span id="v9-badge" style="font-size:11px;color:#00f0ff;">v9.0 READY</span>
+  <button onclick="sendV9('BABBLE_CALIBRATE')" style="background:#1b2838;color:#00f0ff;border:1px solid #00f0ff;border-radius:6px;padding:4px 8px;cursor:pointer;">BABBLE</button>
+  <button onclick="sendV9('DREAM_NOW')" style="background:#1b2838;color:#b388ff;border:1px solid #b388ff;border-radius:6px;padding:4px 8px;cursor:pointer;">DREAM</button>
+  <button onclick="sendV9('E-STOP')" style="background:#b71c1c;color:#fff;border:none;border-radius:6px;padding:4px 10px;font-weight:bold;cursor:pointer;">E-STOP</button>
+</div>
+<script>
+  const v9ws = new WebSocket("ws://127.0.0.1:8766");
+  v9ws.onmessage = (e) => {
+    const d = JSON.parse(e.data);
+    if (d.v9_status || d.v9_babble_result || d.v9_dream_result) {
+      document.getElementById("v9-badge").innerText = JSON.stringify(d).slice(0, 42);
+    }
+  };
+  function sendV9(cmd) {
+    if (v9ws.readyState === 1) v9ws.send(JSON.stringify({cmd}));
+    document.getElementById("v9-badge").innerText = "SENT: " + cmd;
+  }
+</script>
+
 </body>
 </html>"""
 
