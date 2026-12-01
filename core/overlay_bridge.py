@@ -52,6 +52,7 @@ HUD_HTML = """<!DOCTYPE html>
     <button style="background:#ffab40;" onclick="triggerV9('/v10/explore','Exploring frontier...')">Explore</button>
     <button style="background:#40c4ff;" onclick="triggerV9('/v11/patrol','Patrolling waypoint...')">Patrol</button>
     <button style="background:#ea80fc;" onclick="triggerV9('/v11/track','Tracking target...')">Track</button>
+    <button style="background:#ff5252;color:#fff;" onclick="triggerV9('/v11/autopilot','Toggling Autopilot...')">Autopilot</button>
   </div>
   <div id="v9card" class="card" style="border-color:#69f0ae66;color:#b9f6ca;">v9.0 Autonomic: initializing...</div>
   <div class="card"><label><input type="checkbox" id="tts" checked> Voice Output (TTS)</label></div>
@@ -212,6 +213,9 @@ def create_server(runtime: AurenRuntime, host: str = "127.0.0.1", port: int = 87
                 })
             elif self.path == "/v11":
                 self._send_json(200, {
+                    "autopilot_active": _PATROL_TRACKER.autopilot_active,
+                    "autopilot_state": _PATROL_TRACKER.last_autopilot_state,
+                    "autopilot_cycles": _PATROL_TRACKER.autopilot_cycles,
                     "waypoint_idx": _PATROL_TRACKER.wp_idx,
                     "waypoints": _PATROL_TRACKER.waypoints,
                     "laps_completed": _PATROL_TRACKER.laps_completed,
@@ -239,6 +243,23 @@ def create_server(runtime: AurenRuntime, host: str = "127.0.0.1", port: int = 87
                 self._send_json(404, {"error": "not_found"})
 
         def do_POST(self) -> None:
+            if self.path == "/v11/autopilot":
+                if _PATROL_TRACKER.autopilot_active:
+                    self._send_json(200, _PATROL_TRACKER.stop_autopilot())
+                    return
+                if runtime.manual_estop:
+                    self._send_json(409, {"status": "blocked_by_estop"})
+                    return
+                link = DualSpinalLink()
+                res = _PATROL_TRACKER.start_autopilot(
+                    slam=_SLAM_WATCHDOG,
+                    send_cobs_fn=link.send_cobs,
+                    is_estopped_fn=lambda: runtime.manual_estop,
+                    policy_fn=lambda: MetabolicGovernor().evaluate_policy(),
+                    dream_fn=lambda: DreamConsolidator().run_sleep_cycle(),
+                )
+                self._send_json(200, res)
+                return
             if self.path in ("/v11/patrol", "/v11/track"):
                 if runtime.manual_estop:
                     self._send_json(409, {"status": "blocked_by_estop"})

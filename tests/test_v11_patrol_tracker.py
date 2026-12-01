@@ -59,3 +59,28 @@ def test_v11_http_endpoints_and_estop():
             assert err.code == 409
     finally:
         srv.shutdown()
+
+
+def test_v11_autopilot_toggle_and_cycle():
+    import time
+    rt = AurenRuntime(use_live_sensors=False)
+    srv = create_server(rt, host="127.0.0.1", port=0)
+    port = srv.server_address[1]
+    t = threading.Thread(target=srv.serve_forever, daemon=True)
+    t.start()
+    try:
+        req = urllib.request.Request(f"http://127.0.0.1:{port}/v11/autopilot", data=b"{}", headers={"Content-Type": "application/json"}, method="POST")
+        with urllib.request.urlopen(req, timeout=5) as r:
+            res = json.loads(r.read().decode())
+            assert res["autopilot_active"] is True
+
+        time.sleep(0.35)
+        with urllib.request.urlopen(f"http://127.0.0.1:{port}/v11", timeout=5) as r:
+            status = json.loads(r.read().decode())
+            assert status["autopilot_cycles"] >= 1
+
+        with urllib.request.urlopen(req, timeout=5) as r:
+            stop_res = json.loads(r.read().decode())
+            assert stop_res["autopilot_active"] is False
+    finally:
+        srv.shutdown()

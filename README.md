@@ -67,3 +67,5 @@ nohup python3 -u auren_unified.py --server --no-voice --no-vision > auren_server
 * **Multi-Waypoint SLAM Patrol (`POST /v11/patrol`):** Closed-loop waypoint navigation using Hippocampal/Entorhinal dead-reckoning pose with automatic lap tracking and 50Hz COBS dispatch.
 * **CameraX Visual Target Tracker (`POST /v11/track`):** Steers differential-drive actuators toward visual targets using frame-sector energy or centroid coordinates inside the optical-looming E-Stop envelope.
 * **One-Command ESP32 Flasher (`scripts/flash_esp32.sh`):** Compiles and uploads `firmware/auren_uart_receiver.ino` to ESP32-WROOM-32 + TB6612FNG hardware.
+
+* **Hands-Free Autopilot Loop (`POST /v11/autopilot`):** Continuously chains SLAM Patrol, Thermal Gating, E-Stop Interlocks, and Charging Dream Consolidation.

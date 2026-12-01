@@ -1,5 +1,9 @@
 import math
+import time
+import threading
+from typing import Callable
 from core.parasitic_slam import ParasiticSpatialMirror
+from core.motor_babbler import build_v8_watchdog_packet
 
 DEFAULT_WAYPOINTS = [
     (0.75, 0.0),
@@ -10,13 +14,17 @@ DEFAULT_WAYPOINTS = [
 
 
 class VisualPatrolTracker:
-    """v11.0: Multi-waypoint SLAM patrol loop + CameraX visual target tracking."""
+    """v11.1: Multi-waypoint SLAM patrol, visual target tracking, and continuous Autopilot."""
 
     def __init__(self, waypoints: list[tuple[float, float]] | None = None, arrival_radius_m: float = 0.18):
         self.waypoints = list(waypoints) if waypoints else list(DEFAULT_WAYPOINTS)
         self.arrival_radius = arrival_radius_m
         self.wp_idx = 0
         self.laps_completed = 0
+        self.autopilot_active = False
+        self.autopilot_cycles = 0
+        self.last_autopilot_state = "IDLE"
+        self._thread: threading.Thread | None = None
 
     def set_waypoints(self, waypoints: list[tuple[float, float]]) -> None:
         if waypoints:
@@ -24,7 +32,6 @@ class VisualPatrolTracker:
             self.wp_idx = 0
 
     def step_patrol(self, slam: ParasiticSpatialMirror) -> dict:
-        """Computes proportional Twist velocity toward the active patrol waypoint."""
         tx, ty = self.waypoints[self.wp_idx]
         dx = tx - slam.pose["x"]
         dy = ty - slam.pose["y"]
@@ -56,7 +63,6 @@ class VisualPatrolTracker:
         }
 
     def compute_visual_tracking(self, visual_bytes: bytes, target_hint_x: float | None = None) -> dict:
-        """Steers toward a visual target using explicit centroid hint or frame-sector energy."""
         if target_hint_x is not None:
             offset_x = max(-1.0, min(1.0, float(target_hint_x)))
             locked = True
@@ -79,3 +85,68 @@ class VisualPatrolTracker:
             "offset_x": round(offset_x, 4),
             "twist": {"linear_x": lin_x, "angular_z": ang_z},
         }
+
+    def start_autopilot(
+        self,
+        slam: ParasiticSpatialMirror,
+        send_cobs_fn: Callable[[bytes], None],
+        is_estopped_fn: Callable[[], bool],
+        policy_fn: Callable[[], dict],
+        dream_fn: Callable[[], dict],
+        tick_interval: float = 0.5,
+    ) -> dict:
+        if self.autopilot_active:
+            return {"autopilot_active": True, "state": self.last_autopilot_state}
+        self.autopilot_active = True
+        self.last_autopilot_state = "ENGAGED"
+
+        def _loop():
+            while self.autopilot_active:
+                self.autopilot_cycles += 1
+                if is_estopped_fn():
+                    self.last_autopilot_state = "PAUSED_ESTOP"
+                    send_cobs_fn(build_v8_watchdog_packet(True, 0.0, 0.0))
+                    time.sleep(tick_interval)
+                    continue
+
+                policy = policy_fn()
+                vitals = policy.get("vitals", {})
+                if vitals.get("charging"):
+                    self.last_autopilot_state = "CHARGING_DREAM_CYCLE"
+                    send_cobs_fn(build_v8_watchdog_packet(False, 0.0, 0.0))
+                    dream_fn()
+                    time.sleep(max(1.0, tick_interval * 4))
+                    continue
+
+                if policy.get("mode") == "SURVIVAL_REFLEX":
+                    self.last_autopilot_state = "THERMAL_COOLDOWN"
+                    send_cobs_fn(build_v8_watchdog_packet(False, 0.0, 0.0))
+                    time.sleep(tick_interval)
+                    continue
+
+                self.last_autopilot_state = "PATROLLING"
+                plan = self.step_patrol(slam)
+                tw = plan["twist"]
+                pkt = build_v8_watchdog_packet(False, tw["linear_x"], tw["angular_z"])
+                for _ in range(5):
+                    if not self.autopilot_active or is_estopped_fn():
+                        break
+                    send_cobs_fn(pkt)
+                    time.sleep(0.02)
+                send_cobs_fn(build_v8_watchdog_packet(False, 0.0, 0.0))
+                slam.step_dead_reckoning(tw["linear_x"], tw["angular_z"], 0.10)
+                if self.autopilot_cycles % 10 == 0:
+                    slam.save_map()
+                time.sleep(tick_interval)
+
+            send_cobs_fn(build_v8_watchdog_packet(False, 0.0, 0.0))
+            self.last_autopilot_state = "STOPPED"
+
+        self._thread = threading.Thread(target=_loop, name="auren-v11-autopilot", daemon=True)
+        self._thread.start()
+        return {"autopilot_active": True, "state": self.last_autopilot_state}
+
+    def stop_autopilot(self) -> dict:
+        self.autopilot_active = False
+        self.last_autopilot_state = "STOPPED"
+        return {"autopilot_active": False, "state": self.last_autopilot_state}
