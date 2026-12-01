@@ -1,4 +1,5 @@
 import argparse
+import base64
 import json
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from typing import Any
@@ -172,6 +173,9 @@ setInterval(pollStatus, 2000); pollStatus();
 </html>"""
 
 
+_SLAM_WATCHDOG = ParasiticSpatialMirror()
+
+
 class ReusableHTTPServer(HTTPServer):
     allow_reuse_address = True
 
@@ -234,7 +238,18 @@ def create_server(runtime: AurenRuntime, host: str = "127.0.0.1", port: int = 87
             if self.path == "/estop":
                 self._send_json(200, runtime.set_manual_estop(bool(payload.get("engaged", True))))
             elif self.path == "/tick":
+                looming = {"looming_estop": False, "delta_score": 0.0}
+                if payload.get("image_b64"):
+                    raw_b64 = payload["image_b64"].split(",", 1)[-1]
+                    try:
+                        looming = _SLAM_WATCHDOG.detect_optical_looming(base64.b64decode(raw_b64))
+                    except Exception:
+                        pass
+                if looming["looming_estop"]:
+                    DualSpinalLink().trigger_estop()
+                    runtime.set_manual_estop(True)
                 result = runtime.process_cycle(payload)
+                result["optical_looming"] = looming
                 ep = log_interaction_episode(
                     prompt=payload.get("text", ""),
                     response=result.get("reply", ""),

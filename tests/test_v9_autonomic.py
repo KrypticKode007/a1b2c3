@@ -133,3 +133,13 @@ def test_dual_spinal_link_udp_broadcast(monkeypatch):
     received, _ = sock.recvfrom(64)
     sock.close()
     assert received == pkt
+
+
+def test_optical_looming_estop_reflex():
+    from core.parasitic_slam import ParasiticSpatialMirror
+    psm = ParasiticSpatialMirror(looming_threshold=0.40)
+    r1 = psm.detect_optical_looming(bytes([16] * 512))
+    assert r1["looming_estop"] is False
+    r2 = psm.detect_optical_looming(bytes([240] * 512))
+    assert r2["looming_estop"] is True
+    assert r2["delta_score"] >= 0.40
