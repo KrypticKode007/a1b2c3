@@ -14,3 +14,10 @@
 1. Flash `firmware/auren_uart_receiver.ino` to your **ESP32 Dev Module** via Arduino IDE or `arduino-cli`.
 2. On your Android phone, connect Wi-Fi to **`Auren-Spinal-AP`** (password: `auren921600`).
 3. Open `http://127.0.0.1:8765` and tap **Babble**—the ESP32 blue LED (`GPIO 2`) will pulse in sync with the 50Hz calibration sequence.
+
+## Physical Bench Test Checklist (Wheels Off Ground First!)
+1. **Elevate Chassis:** Prop the robot so both drive wheels spin freely in mid-air.
+2. **Power & E-Stop Check:** Power the ESP32 + TB6612FNG. Confirm `GPIO 13` (`STBY`) reads `0V` and the blue LED (`GPIO 2`) is `OFF` (hardware deadman locked).
+3. **Connect Phone:** Connect Android Wi-Fi to **`Auren-Spinal-AP`** (`auren921600`) or plug in USB-OTG.
+4. **Test 50Hz Babble:** Open `http://127.0.0.1:8765` and tap **Babble**—wheels should pulse forward, reverse, yaw left, and yaw right for 3.3s, then lock back to `0V` on `STBY`.
+5. **Test Optical E-Stop:** Tap **Track** or **Patrol**, then wave your hand across the phone camera—`STBY` drops to `0V` immediately.

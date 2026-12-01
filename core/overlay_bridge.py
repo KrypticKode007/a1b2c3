@@ -15,6 +15,7 @@ from core.motor_babbler import MotorBabbler, build_v8_watchdog_packet
 from core.v9_hardware_bridge import DualSpinalLink
 from core.episodic_logger import log_interaction_episode
 from core.v10_swarm_curiosity import SwarmCuriosityEngine, SWARM_PORT
+from core.v11_patrol_tracker import VisualPatrolTracker
 
 
 HUD_HTML = """<!DOCTYPE html>
@@ -49,6 +50,8 @@ HUD_HTML = """<!DOCTYPE html>
     <button style="background:#69f0ae;" onclick="triggerV9('/v9/babble','Babbling 50Hz...')">Babble</button>
     <button style="background:#b388ff;" onclick="triggerV9('/v9/dream','Dreaming...')">Dream</button>
     <button style="background:#ffab40;" onclick="triggerV9('/v10/explore','Exploring frontier...')">Explore</button>
+    <button style="background:#40c4ff;" onclick="triggerV9('/v11/patrol','Patrolling waypoint...')">Patrol</button>
+    <button style="background:#ea80fc;" onclick="triggerV9('/v11/track','Tracking target...')">Track</button>
   </div>
   <div id="v9card" class="card" style="border-color:#69f0ae66;color:#b9f6ca;">v9.0 Autonomic: initializing...</div>
   <div class="card"><label><input type="checkbox" id="tts" checked> Voice Output (TTS)</label></div>
@@ -178,6 +181,7 @@ setInterval(pollStatus, 2000); pollStatus();
 
 _SLAM_WATCHDOG = ParasiticSpatialMirror()
 _SWARM_ENGINE = SwarmCuriosityEngine()
+_PATROL_TRACKER = VisualPatrolTracker()
 
 
 class ReusableHTTPServer(HTTPServer):
@@ -206,6 +210,13 @@ def create_server(runtime: AurenRuntime, host: str = "127.0.0.1", port: int = 87
                     "uart_port": (find_serial_port() or "none") if runtime.use_live_sensors else "mock",
                     "tilt": read_device_tilt() if runtime.use_live_sensors else {"roll_deg": 0.0, "pitch_deg": 0.0},
                 })
+            elif self.path == "/v11":
+                self._send_json(200, {
+                    "waypoint_idx": _PATROL_TRACKER.wp_idx,
+                    "waypoints": _PATROL_TRACKER.waypoints,
+                    "laps_completed": _PATROL_TRACKER.laps_completed,
+                    "pose": _SLAM_WATCHDOG.pose,
+                })
             elif self.path == "/v10":
                 self._send_json(200, {
                     "node_id": _SWARM_ENGINE.node_id,
@@ -228,6 +239,35 @@ def create_server(runtime: AurenRuntime, host: str = "127.0.0.1", port: int = 87
                 self._send_json(404, {"error": "not_found"})
 
         def do_POST(self) -> None:
+            if self.path in ("/v11/patrol", "/v11/track"):
+                if runtime.manual_estop:
+                    self._send_json(409, {"status": "blocked_by_estop"})
+                    return
+                length = int(self.headers.get("Content-Length", "0"))
+                raw_b = self.rfile.read(length) if length > 0 else b"{}"
+                try:
+                    body = json.loads(raw_b.decode("utf-8")) if raw_b else {}
+                except Exception:
+                    body = {}
+                if self.path == "/v11/patrol":
+                    if "waypoints" in body:
+                        _PATROL_TRACKER.set_waypoints(body["waypoints"])
+                    plan = _PATROL_TRACKER.step_patrol(_SLAM_WATCHDOG)
+                    tw = plan["twist"]
+                else:
+                    img_b = base64.b64decode(body["image_b64"].split(",", 1)[-1]) if body.get("image_b64") else b"sample_visual_frame_payload_0123456789abcdef" * 2
+                    plan = _PATROL_TRACKER.compute_visual_tracking(img_b, body.get("target_hint_x"))
+                    tw = plan["twist"]
+                link = DualSpinalLink()
+                pkt = build_v8_watchdog_packet(False, tw["linear_x"], tw["angular_z"])
+                for _ in range(10):
+                    link.send_cobs(pkt)
+                    time.sleep(0.02)
+                link.send_cobs(build_v8_watchdog_packet(False, 0.0, 0.0))
+                cell = _SLAM_WATCHDOG.step_dead_reckoning(tw["linear_x"], tw["angular_z"], 0.20)
+                _SLAM_WATCHDOG.save_map()
+                self._send_json(200, {"status": "ok", "mode": self.path, "active_cell": cell, "plan": plan})
+                return
             if self.path == "/v10/explore":
                 if runtime.manual_estop:
                     self._send_json(409, {"status": "blocked_by_estop"})

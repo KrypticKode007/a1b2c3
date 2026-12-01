@@ -62,3 +62,8 @@ nohup python3 -u auren_unified.py --server --no-voice --no-vision > auren_server
 ### v10.1.0 Upgrades
 * **UDP Broadcast Auto-Discovery (`UDP 8767`):** Background `SO_BROADCAST` mesh automatically discovers peer Auren phones on Wi-Fi and fuses Hippocampal Place Cell maps.
 * **HUD Explore Button (`POST /v10/explore`):** Dispatches curiosity frontier `Twist` exploration bursts over 50Hz COBS while honoring E-Stop interlocks.
+
+## Autonomous Patrol & Visual Target Tracking (`v11.0.0` — `core/v11_patrol_tracker.py`)
+* **Multi-Waypoint SLAM Patrol (`POST /v11/patrol`):** Closed-loop waypoint navigation using Hippocampal/Entorhinal dead-reckoning pose with automatic lap tracking and 50Hz COBS dispatch.
+* **CameraX Visual Target Tracker (`POST /v11/track`):** Steers differential-drive actuators toward visual targets using frame-sector energy or centroid coordinates inside the optical-looming E-Stop envelope.
+* **One-Command ESP32 Flasher (`scripts/flash_esp32.sh`):** Compiles and uploads `firmware/auren_uart_receiver.ino` to ESP32-WROOM-32 + TB6612FNG hardware.
