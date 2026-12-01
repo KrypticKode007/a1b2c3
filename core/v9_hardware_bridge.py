@@ -1,11 +1,11 @@
-import os, glob, json, time, base64, socket, struct, asyncio
-from core.motor_babbler import MotorBabbler, cobs_encode
+import os, glob, json, time, base64, socket, asyncio
+from core.motor_babbler import MotorBabbler, build_v8_watchdog_packet
 from core.dream_consolidator import DreamConsolidator
 from core.metabolic_governor import MetabolicGovernor
 from core.parasitic_slam import ParasiticSpatialMirror
 
 WS_URL = os.getenv("AUREN_BRIDGE_WS", "ws://127.0.0.1:8766")
-BAUD = int(os.getenv("AUREN_UART_BAUD", "115200"))
+BAUD = int(os.getenv("AUREN_UART_BAUD", "921600"))
 UDP_HOST = os.getenv("AUREN_UDP_HOST", "192.168.4.1")
 UDP_PORT = int(os.getenv("AUREN_UDP_PORT", "8888"))
 
@@ -19,7 +19,7 @@ class DualSpinalLink:
         if self.port:
             try:
                 import serial
-                self.ser = serial.Serial(self.port, BAUD, timeout=0.02)
+                self.ser = serial.Serial(self.port, BAUD, timeout=0.01)
             except Exception:
                 self.ser = None
 
@@ -29,7 +29,7 @@ class DualSpinalLink:
 
     def send_cobs(self, pkt: bytes) -> None:
         if self.estopped:
-            pkt = cobs_encode(struct.pack("<Bhh", 0xFF, 0, 0))
+            pkt = build_v8_watchdog_packet(True, 0.0, 0.0)
         if self.ser and self.ser.is_open:
             try:
                 self.ser.write(pkt)
@@ -42,7 +42,7 @@ class DualSpinalLink:
 
     def trigger_estop(self) -> None:
         self.estopped = True
-        zero_pkt = cobs_encode(struct.pack("<Bhh", 0xFF, 0, 0))
+        zero_pkt = build_v8_watchdog_packet(True, 0.0, 0.0)
         for _ in range(3):
             self.send_cobs(zero_pkt)
 
@@ -55,7 +55,7 @@ async def stream_bridge_loop():
     latest_imu = {"ax": 0.0, "ay": 0.0, "az": 9.81, "gz": 0.0}
     last_ts = time.monotonic()
 
-    print(f"[V9-HW] WS={WS_URL} | Serial={link.port or 'NONE'} | UDP={UDP_HOST}:{UDP_PORT}")
+    print(f"[V9-HW] WS={WS_URL} | Serial={link.port or 'NONE'}@{BAUD} | UDP={UDP_HOST}:{UDP_PORT}")
     async with websockets.connect(WS_URL) as ws:
         async for raw in ws:
             now = time.monotonic()
@@ -87,7 +87,10 @@ async def stream_bridge_loop():
                 await ws.send(json.dumps({"v9_dream_result": res}))
 
             if cmd == "V9_TELEMETRY":
-                await ws.send(json.dumps({"v9_policy": gov.evaluate_policy(), "place_cell": f"place_{int(round(slam.pose['x']/0.75))}_{int(round(slam.pose['y']/0.75))}"}))
+                await ws.send(json.dumps({
+                    "v9_policy": gov.evaluate_policy(),
+                    "place_cell": f"place_{int(round(slam.pose['x']/0.75))}_{int(round(slam.pose['y']/0.75))}"
+                }))
 
             if "utterance" in msg:
                 await ws.send(json.dumps({"v9_mirror_64d": slam.mirror_project_64d(msg["utterance"])}))

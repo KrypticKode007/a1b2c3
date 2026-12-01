@@ -11,7 +11,7 @@ except ImportError:
 
 
 def cobs_encode(data: bytes) -> bytes:
-    out = bytearray()
+    out = bytearray([0])
     code_idx = 0
     code = 1
     for byte in data:
