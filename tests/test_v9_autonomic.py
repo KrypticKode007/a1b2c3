@@ -62,3 +62,25 @@ def test_parasitic_slam_and_mirror():
 def test_dream_consolidator_cycle():
     res = DreamConsolidator().run_sleep_cycle()
     assert res["status"] == "consolidated"
+
+
+def test_overlay_bridge_v9_routes():
+    import urllib.request, json, threading
+    from core.runtime import AurenRuntime
+    from core.overlay_bridge import create_server
+
+    rt = AurenRuntime(use_live_sensors=False)
+    srv = create_server(rt, host="127.0.0.1", port=0)
+    port = srv.server_address[1]
+    t = threading.Thread(target=srv.serve_forever, daemon=True)
+    t.start()
+    try:
+        with urllib.request.urlopen(f"http://127.0.0.1:{port}/v9", timeout=3) as r:
+            data = json.loads(r.read().decode())
+            assert "policy" in data and "place_cell" in data
+        req = urllib.request.Request(f"http://127.0.0.1:{port}/v9/dream", method="POST")
+        with urllib.request.urlopen(req, timeout=5) as r:
+            dream = json.loads(r.read().decode())
+            assert dream["status"] == "consolidated"
+    finally:
+        srv.shutdown()
