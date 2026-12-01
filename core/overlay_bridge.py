@@ -6,6 +6,12 @@ from typing import Any
 from core.runtime import AurenRuntime
 from core.termux_sensor_bridge import read_device_tilt
 from core.uart_bridge import find_serial_port
+from core.dream_consolidator import DreamConsolidator
+from core.metabolic_governor import MetabolicGovernor
+from core.parasitic_slam import ParasiticSpatialMirror
+from core.motor_babbler import MotorBabbler
+from core.v9_hardware_bridge import DualSpinalLink
+
 
 HUD_HTML = """<!DOCTYPE html>
 <html>
@@ -36,7 +42,10 @@ HUD_HTML = """<!DOCTYPE html>
     <button onclick="scanVision()">Cam</button>
     <button onclick="sendTick()">Send</button>
     <button style="background:#4fc3f7;" onclick="sendTick(true)">Forge</button>
+    <button style="background:#69f0ae;" onclick="triggerV9('/v9/babble','Babbling 50Hz...')">Babble</button>
+    <button style="background:#b388ff;" onclick="triggerV9('/v9/dream','Dreaming...')">Dream</button>
   </div>
+  <div id="v9card" class="card" style="border-color:#69f0ae66;color:#b9f6ca;">v9.0 Autonomic: initializing...</div>
   <div class="card"><label><input type="checkbox" id="tts" checked> Voice Output (TTS)</label></div>
   <div id="reply" class="card">Auren standing by.</div>
   <div id="robo" class="card">UART: scanning | ROS2 Wi-Fi: UDP 8766</div>
@@ -64,6 +73,9 @@ async function pollStatus(){
     const pitch = browserTiltActive ? livePitch : d.tilt.pitch_deg;
     document.getElementById('status').innerText =
       `ONLINE | Roll: ${roll}° Pitch: ${pitch}° | UART: ${d.uart_port}`;
+    const r9 = await fetch('/v9'); const d9 = await r9.json();
+    document.getElementById('v9card').innerText =
+      `v9.0 ${d9.policy.mode} | Temp: ${d9.policy.vitals.cpu_temp_c}°C | Cortisol: ${d9.policy.cortisol} | Cell: ${d9.place_cell}`;
   }catch(e){ document.getElementById('status').innerText = 'Bridge offline'; }
 }
 function updateEstopUI(locked){
@@ -146,6 +158,13 @@ async function sendTick(forceForge=false){
   const fg = document.getElementById('forge');
   if(d.forged_tool_output){ fg.style.display='block'; fg.innerText='FORGED TOOL: ' + JSON.stringify(d.forged_tool_output); } else { fg.style.display='none'; }
 }
+async function triggerV9(endpoint, label){
+  const el = document.getElementById('v9card');
+  el.innerText = label;
+  const r = await fetch(endpoint, {method:'POST'});
+  const d = await r.json();
+  el.innerText = 'v9.0 RESULT: ' + JSON.stringify(d);
+}
 setInterval(pollStatus, 2000); pollStatus();
 </script>
 </body>
@@ -178,12 +197,32 @@ def create_server(runtime: AurenRuntime, host: str = "127.0.0.1", port: int = 87
                     "uart_port": (find_serial_port() or "none") if runtime.use_live_sensors else "mock",
                     "tilt": read_device_tilt() if runtime.use_live_sensors else {"roll_deg": 0.0, "pitch_deg": 0.0},
                 })
+            elif self.path == "/v9":
+                gov = MetabolicGovernor().evaluate_policy()
+                slam = ParasiticSpatialMirror()
+                self._send_json(200, {
+                    "policy": gov,
+                    "place_cell": f"place_{int(round(slam.pose['x']/0.75))}_{int(round(slam.pose['y']/0.75))}",
+                    "mapped_cells": len(slam.place_cells),
+                })
             elif self.path == "/ros2":
                 self._send_json(200, runtime.last_ros2_packet or {"topic": "/auren/cmd_vel", "estop_engaged": runtime.manual_estop})
             else:
                 self._send_json(404, {"error": "not_found"})
 
         def do_POST(self) -> None:
+            if self.path == "/v9/dream":
+                self._send_json(200, DreamConsolidator().run_sleep_cycle())
+                return
+            if self.path == "/v9/babble":
+                if runtime.manual_estop:
+                    self._send_json(409, {"status": "blocked_by_estop"})
+                    return
+                link = DualSpinalLink()
+                tilt = read_device_tilt() if runtime.use_live_sensors else {"roll_deg": 0.0, "pitch_deg": 0.0}
+                res = MotorBabbler(link.send_cobs, lambda: {"ax": tilt.get("pitch_deg", 0.0) * 0.17, "ay": tilt.get("roll_deg", 0.0) * 0.17, "az": 9.81, "gz": 0.0}).run_babble_sequence()
+                self._send_json(200, res)
+                return
             length = int(self.headers.get("Content-Length", "0"))
             raw = self.rfile.read(length).decode("utf-8") if length > 0 else "{}"
             try:
