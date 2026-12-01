@@ -18,6 +18,9 @@ ollama list
 echo "=== Bridge Status ==="
 curl -s http://localhost:8765/status && echo ""
 
-# --- v9.0 Spinal Bridge & Shade Controls ---
+# --- v9.0 Spinal Bridge, Autonomic Loop & Shade Controls ---
+pkill -f core.v9_hardware_bridge 2>/dev/null || true
+pkill -f core.v9_autonomic_loop 2>/dev/null || true
 nohup python3 -u -m core.v9_hardware_bridge > auren_v9_hw.log 2>&1 &
+nohup python3 -u -m core.v9_autonomic_loop > auren_v9_autonomic.log 2>&1 &
 bash scripts/v9_shade_controls.sh || true
