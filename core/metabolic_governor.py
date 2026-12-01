@@ -68,8 +68,8 @@ class MetabolicGovernor:
         policy = self.evaluate_policy()
         if not policy["allow_jit_forge"]:
             return {"approved": False, "reason": f"Suppressed by {policy['mode']}", "policy": policy}
-        parent_conn, child_conn = multiprocessing.Pipe(duplex=False)
-        p = multiprocessing.Process(target=_ast_and_sandbox_check, args=(patch_code, child_conn))
+        parent_conn, child_conn = multiprocessing.get_context("spawn").Pipe(duplex=False)
+        p = multiprocessing.get_context("spawn").Process(target=_ast_and_sandbox_check, args=(patch_code, child_conn))
         p.start()
         child_conn.close()
         p.join(timeout=3)

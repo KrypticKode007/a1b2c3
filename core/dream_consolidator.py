@@ -22,7 +22,7 @@ def _sandbox_verify_weights(weights_dict: dict, conn) -> None:
         conn.close()
 
 class DreamConsolidator:
-    def __init__(self, base_model: str = "llama3.2:3b", decay_lambda: float = 0.92):
+    def __init__(self, base_model: str = "qwen2.5:0.5b", decay_lambda: float = 0.92):
         self.base_model = base_model
         self.decay_lambda = decay_lambda
         AUREN_DIR.mkdir(parents=True, exist_ok=True)
@@ -67,8 +67,8 @@ class DreamConsolidator:
     def run_sleep_cycle(self) -> dict:
         episodes = self.fetch_salient_episodes()
         candidate = self.consolidate_lora_weights(episodes)
-        parent_conn, child_conn = multiprocessing.Pipe(duplex=False)
-        proc = multiprocessing.Process(target=_sandbox_verify_weights, args=(candidate, child_conn))
+        parent_conn, child_conn = multiprocessing.get_context("spawn").Pipe(duplex=False)
+        proc = multiprocessing.get_context("spawn").Process(target=_sandbox_verify_weights, args=(candidate, child_conn))
         proc.start()
         child_conn.close()
         proc.join(timeout=6)
