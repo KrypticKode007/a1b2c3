@@ -40,3 +40,24 @@ def test_voice_intent_routing_and_estop():
         assert r_dream["selected_action"] == "DREAM"
     finally:
         srv.shutdown()
+
+
+def test_hud_2d_slam_map_canvas_and_v11_telemetry():
+    rt = AurenRuntime(use_live_sensors=False)
+    srv = create_server(rt, host="127.0.0.1", port=0)
+    port = srv.server_address[1]
+    t = threading.Thread(target=srv.serve_forever, daemon=True)
+    t.start()
+    try:
+        with urllib.request.urlopen(f"http://127.0.0.1:{port}/", timeout=5) as r:
+            html = r.read().decode("utf-8")
+            assert 'id="slamMap"' in html
+            assert "drawSlamMap" in html
+
+        with urllib.request.urlopen(f"http://127.0.0.1:{port}/v11", timeout=5) as r:
+            d11 = json.loads(r.read().decode("utf-8"))
+            assert "place_cells" in d11
+            assert "waypoints" in d11
+            assert "pose" in d11
+    finally:
+        srv.shutdown()

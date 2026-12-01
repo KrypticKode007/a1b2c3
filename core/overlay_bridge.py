@@ -57,6 +57,10 @@ HUD_HTML = """<!DOCTYPE html>
     <button id="liveCamBtn" style="background:#00e5ff;" onclick="toggleLiveCam()">Live Cam</button>
   </div>
   <div id="v9card" class="card" style="border-color:#69f0ae66;color:#b9f6ca;">v9.0 Autonomic: initializing...</div>
+  <div class="card" style="border-color:#40c4ff66;text-align:center;">
+    <div style="color:#40c4ff;margin-bottom:4px;">2D HIPPOCAMPAL PLACE-CELL &amp; WAYPOINT MAP</div>
+    <canvas id="slamMap" width="280" height="170" style="background:#0a0d12;border:1px solid #40c4ff44;border-radius:6px;width:100%;max-width:320px;"></canvas>
+  </div>
   <div class="card"><label><input type="checkbox" id="tts" checked> Voice Output (TTS)</label></div>
   <div id="reply" class="card">Auren standing by.</div>
   <div id="robo" class="card">UART: scanning | ROS2 Wi-Fi: UDP 8766</div>
@@ -213,6 +217,51 @@ async function toggleLiveCam(){
     card.innerText = 'Camera permission denied or busy.';
   }
 }
+function drawSlamMap(d11){
+  const c = document.getElementById('slamMap');
+  if(!c || !d11) return;
+  const ctx = c.getContext('2d');
+  const w = c.width, h = c.height, cx = w / 2, cy = h / 2, scale = 42;
+  ctx.clearRect(0, 0, w, h);
+
+  // Grid crosshair
+  ctx.strokeStyle = '#1e2736'; ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(cx, 0); ctx.lineTo(cx, h); ctx.moveTo(0, cy); ctx.lineTo(w, cy); ctx.stroke();
+
+  // Visited Hippocampal Place Cells
+  const cells = d11.place_cells || {};
+  for(const k in cells){
+    const cell = cells[k];
+    const px = cx + (cell.x || 0) * scale;
+    const py = cy - (cell.y || 0) * scale;
+    ctx.fillStyle = 'rgba(105, 240, 174, 0.28)';
+    ctx.fillRect(px - 14, py - 14, 28, 28);
+    ctx.strokeStyle = '#69f0ae';
+    ctx.strokeRect(px - 14, py - 14, 28, 28);
+  }
+
+  // Patrol Waypoints
+  const wps = d11.waypoints || [];
+  wps.forEach((wp, idx) => {
+    const wx = cx + wp[0] * scale;
+    const wy = cy - wp[1] * scale;
+    ctx.fillStyle = idx === d11.waypoint_idx ? '#ffab40' : '#40c4ff';
+    ctx.beginPath(); ctx.arc(wx, wy, 4.5, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#fff'; ctx.font = '9px monospace';
+    ctx.fillText('W' + (idx + 1), wx + 6, wy + 3);
+  });
+
+  // Live Pose Triangle + Heading Vector
+  const p = d11.pose || {x:0, y:0, yaw:0};
+  const rx = cx + p.x * scale;
+  const ry = cy - p.y * scale;
+  ctx.save();
+  ctx.translate(rx, ry);
+  ctx.rotate(-p.yaw);
+  ctx.fillStyle = '#ffd54f';
+  ctx.beginPath(); ctx.moveTo(9, 0); ctx.lineTo(-6, -5); ctx.lineTo(-6, 5); ctx.closePath(); ctx.fill();
+  ctx.restore();
+}
 setInterval(pollStatus, 2000); pollStatus();
 </script>
 </body>
@@ -259,6 +308,7 @@ def create_server(runtime: AurenRuntime, host: str = "127.0.0.1", port: int = 87
                     "waypoints": _PATROL_TRACKER.waypoints,
                     "laps_completed": _PATROL_TRACKER.laps_completed,
                     "pose": _SLAM_WATCHDOG.pose,
+                    "place_cells": _SLAM_WATCHDOG.place_cells,
                 })
             elif self.path == "/v10":
                 self._send_json(200, {

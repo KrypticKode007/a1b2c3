@@ -73,3 +73,7 @@ nohup python3 -u auren_unified.py --server --no-voice --no-vision > auren_server
 ## Voice Embodiment Router & Live CameraX Stream (`v12.0.0` — `core/voice_intent_router.py`)
 * **Natural-Language Voice Command Routing (`POST /tick`):** Intercepts spoken or typed commands (*"start patrol"*, *"follow me"*, *"explore room"*, *"dream now"*, *"engage autopilot"*, *"emergency stop"*) for low-latency actuator execution without waiting on LLM generation.
 * **Continuous Live CameraX Vision Loop (`HUD Live Cam`):** Streams periodic environment camera frames into `POST /v11/track` and the optical-looming E-Stop reflex.
+
+### v12.1.0 Upgrades
+* **2D Live Spatial Map Canvas (`HUD_HTML` `#slamMap`):** Real-time HTML5 radar canvas plotting visited Hippocampal Place Cells, numbered Patrol Waypoints, and live `(x, y, yaw)` heading.
+* **Interactive ESP32 Bench Test Wizard (`scripts/bench_test_esp32.sh`):** Detects USB-OTG or Wi-Fi SoftAP (`192.168.4.1:8888`), flashes firmware, and verifies 50Hz COBS drive + `STBY` E-Stop cutoff.
