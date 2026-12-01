@@ -1,6 +1,8 @@
 import argparse
 import base64
 import json
+import shutil
+import subprocess
 import time
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from typing import Any
@@ -59,7 +61,8 @@ HUD_HTML = """<!DOCTYPE html>
   </div>
   <div id="v9card" class="card" style="border-color:#69f0ae66;color:#b9f6ca;">v9.0 Autonomic: initializing...</div>
   <div class="card" style="border-color:#40c4ff66;text-align:center;">
-    <div style="color:#40c4ff;margin-bottom:4px;">2D HIPPOCAMPAL PLACE-CELL &amp; WAYPOINT MAP</div>
+    <div style="color:#40c4ff;margin-bottom:4px;">LIVE CAMERAX FEED &amp; 2D HIPPOCAMPAL MAP</div>
+    <video id="camView" autoplay playsinline muted style="display:none;width:100%;max-width:320px;height:150px;object-fit:cover;border:1px solid #00e5ff66;border-radius:6px;margin-bottom:6px;background:#000;"></video>
     <canvas id="slamMap" width="280" height="170" style="background:#0a0d12;border:1px solid #40c4ff44;border-radius:6px;width:100%;max-width:320px;"></canvas>
   </div>
   <div class="card"><label><input type="checkbox" id="tts" checked> Voice Output (TTS)</label></div>
@@ -183,31 +186,45 @@ async function triggerV9(endpoint, label){
 }
 let liveCamStream = null;
 let liveCamTimer = null;
+function speakLocal(msg){
+  if(!msg || !document.getElementById('tts').checked) return;
+  if('speechSynthesis' in window){
+    try{
+      window.speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(msg);
+      u.rate = 1.02; u.pitch = 1.0;
+      window.speechSynthesis.speak(u);
+    }catch(e){}
+  }
+}
 async function toggleLiveCam(){
   const btn = document.getElementById('liveCamBtn');
   const card = document.getElementById('v9card');
+  const vid = document.getElementById('camView');
   if(liveCamTimer){
     clearInterval(liveCamTimer); liveCamTimer = null;
     if(liveCamStream){ liveCamStream.getTracks().forEach(t => t.stop()); liveCamStream = null; }
+    vid.srcObject = null; vid.style.display = 'none';
     btn.innerText = 'Live Cam'; btn.style.background = '#00e5ff';
     card.innerText = 'Live CameraX stream stopped.';
     return;
   }
   if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){
-    card.innerText = 'CameraX WebView stream unavailable on this host.';
+    card.innerText = 'CameraX stream unavailable (open http://localhost:8765 in Chrome).';
     return;
   }
   try{
-    liveCamStream = await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'}});
-    const vid = document.createElement('video');
-    vid.srcObject = liveCamStream; await vid.play();
+    liveCamStream = await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'}, width:{ideal:320}, height:{ideal:240}}, audio:false});
+    vid.srcObject = liveCamStream;
+    vid.style.display = 'block';
+    await vid.play();
     const sc = document.createElement('canvas'); sc.width = 160; sc.height = 120;
     const ctx = sc.getContext('2d');
     btn.innerText = 'Stop Cam'; btn.style.background = '#ff9100';
     liveCamTimer = setInterval(async () => {
-      if(manualEstop) return;
+      if(manualEstop || vid.readyState < 2) return;
       ctx.drawImage(vid, 0, 0, 160, 120);
-      const b64 = sc.toDataURL('image/jpeg', 0.5);
+      const b64 = sc.toDataURL('image/jpeg', 0.6);
       const r = await fetch('/v11/track', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({image_b64:b64})});
       if(r.ok){
         const d = await r.json();
@@ -215,7 +232,7 @@ async function toggleLiveCam(){
       }
     }, 600);
   }catch(e){
-    card.innerText = 'Camera permission denied or busy.';
+    card.innerText = 'Camera permission denied or busy: ' + e.message;
   }
 }
 function drawSlamMap(d11){
@@ -273,6 +290,18 @@ _SLAM_WATCHDOG = ParasiticSpatialMirror()
 _SWARM_ENGINE = SwarmCuriosityEngine()
 _PATROL_TRACKER = VisualPatrolTracker()
 _ODOM_ENGINE = ClosedLoopOdometryEngine()
+
+
+def _speak_android_tts(reply_text: str, enabled: bool) -> bool:
+    if not enabled or not reply_text:
+        return False
+    if shutil.which("termux-tts-speak"):
+        try:
+            subprocess.Popen(["termux-tts-speak", str(reply_text)[:300]])
+            return True
+        except Exception:
+            pass
+    return False
 
 
 class ReusableHTTPServer(HTTPServer):
@@ -453,7 +482,7 @@ def create_server(runtime: AurenRuntime, host: str = "127.0.0.1", port: int = 87
                         "selected_action": intent_res["intent"],
                         "utility_score": 0.92,
                         "estop_engaged": runtime.manual_estop,
-                        "tts_spoken": False,
+                        "tts_spoken": _speak_android_tts(intent_res["spoken_ack"], bool(payload.get("speak", True))),
                         "ros2_broadcast": False,
                         "uart_packet_hex": "",
                         "voice_intent": intent_res,
@@ -471,6 +500,8 @@ def create_server(runtime: AurenRuntime, host: str = "127.0.0.1", port: int = 87
                     DualSpinalLink().trigger_estop()
                     runtime.set_manual_estop(True)
                 result = runtime.process_cycle(payload)
+                if not result.get("tts_spoken"):
+                    result["tts_spoken"] = _speak_android_tts(result.get("reply", ""), bool(payload.get("speak", True)))
                 result["optical_looming"] = looming
                 ep = log_interaction_episode(
                     prompt=payload.get("text", ""),
