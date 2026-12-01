@@ -1,8 +1,9 @@
-import os, time, struct, socket, threading
+import os, glob, time, struct, socket, threading
 from core.motor_babbler import cobs_encode
 from core.parasitic_slam import ParasiticSpatialMirror
 
 ODOM_UDP_PORT = int(os.getenv("AUREN_ODOM_UDP_PORT", "8889"))
+BAUD = int(os.getenv("AUREN_UART_BAUD", "921600"))
 
 
 def cobs_decode(enc: bytes) -> bytes:
@@ -44,12 +45,13 @@ def parse_odometry_packet(enc: bytes) -> dict | None:
 
 
 class ClosedLoopOdometryEngine:
-    """v13.0: Fuses real ESP32 encoder odometry packets into Hippocampal Place-Cell SLAM."""
+    """v13.1: Fuses real ESP32 encoder odometry packets (UDP 8889 + USB-OTG Serial) into SLAM."""
 
     def __init__(self):
         self.packets_received = 0
         self.last_telemetry: dict | None = None
         self.last_rx_ts = 0.0
+        self.serial_port: str | None = None
         self._running = False
 
     def mode_label(self) -> str:
@@ -72,7 +74,7 @@ class ClosedLoopOdometryEngine:
             return
         self._running = True
 
-        def _rx():
+        def _udp_rx():
             sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
             sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
             try:
@@ -90,4 +92,41 @@ class ClosedLoopOdometryEngine:
                 except Exception:
                     time.sleep(0.05)
 
-        threading.Thread(target=_rx, name="auren-v13-odom", daemon=True).start()
+        def _serial_rx():
+            try:
+                import serial
+            except ImportError:
+                return
+            while self._running:
+                ports = sorted(glob.glob("/dev/ttyACM*") + glob.glob("/dev/ttyUSB*"))
+                if not ports:
+                    self.serial_port = None
+                    time.sleep(2.0)
+                    continue
+                self.serial_port = ports[0]
+                try:
+                    with serial.Serial(self.serial_port, BAUD, timeout=0.05) as ser:
+                        buf = bytearray()
+                        last_t = time.monotonic()
+                        while self._running:
+                            chunk = ser.read(64)
+                            if not chunk:
+                                continue
+                            for b in chunk:
+                                if b == 0x00:
+                                    if buf:
+                                        now = time.monotonic()
+                                        dt = max(0.01, min(0.25, now - last_t))
+                                        last_t = now
+                                        self.ingest_packet(bytes(buf) + b"\x00", slam, dt)
+                                        buf.clear()
+                                elif len(buf) < 64:
+                                    buf.append(b)
+                                else:
+                                    buf.clear()
+                except Exception:
+                    self.serial_port = None
+                    time.sleep(1.5)
+
+        threading.Thread(target=_udp_rx, name="auren-v13-odom-udp", daemon=True).start()
+        threading.Thread(target=_serial_rx, name="auren-v13-odom-ser", daemon=True).start()

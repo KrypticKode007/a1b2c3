@@ -34,3 +34,32 @@ def test_closed_loop_slam_pose_update_and_http_route():
             assert d11["encoder_packets"] >= 1
     finally:
         srv.shutdown()
+
+
+def test_udp_8889_closed_loop_listener():
+    import time, socket
+    from core.v13_odometry import ClosedLoopOdometryEngine, build_odometry_packet
+    from core.parasitic_slam import ParasiticSpatialMirror
+
+    slam = ParasiticSpatialMirror()
+    slam.place_cells = {}
+    slam.save_map = lambda: None
+
+    # Bind ephemeral UDP port to avoid colliding with live background daemon
+    probe = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    probe.bind(("127.0.0.1", 0))
+    test_port = probe.getsockname()[1]
+    probe.close()
+
+    eng = ClosedLoopOdometryEngine()
+    eng.start_udp_listener(slam, port=test_port)
+    time.sleep(0.1)
+
+    tx = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    tx.sendto(build_odometry_packet(False, 0.4, 0.2, uptime_s=7), ("127.0.0.1", test_port))
+    tx.close()
+
+    time.sleep(0.15)
+    eng._running = False
+    assert eng.packets_received >= 1
+    assert eng.mode_label() == "CLOSED_LOOP_ENCODER"

@@ -29,3 +29,8 @@
 | `GPIO 34` | `LEFT_ENC_OUT` | Left wheel pulse interrupt (`RISING`) |
 | `GPIO 35` | `RIGHT_ENC_OUT` | Right wheel pulse interrupt (`RISING`) |
 | `3V3` / `GND` | `VCC` / `GND` | Encoder sensor power (do not feed 5V into GPIO 34/35) |
+
+## Pre-Flight Multimeter & Power Safety Check (Before First Battery Plug-In)
+1. **Common Ground:** Verify continuity (`0 Ω`) between ESP32 `GND`, TB6612FNG `GND`, encoder `GND`, and motor battery `-`.
+2. **Voltage Isolation:** Confirm motor battery (`6V–12V`) connects **only** to TB6612FNG `VM`—never to ESP32 `3V3` or `GPIO 34`/`35` encoder pins.
+3. **Run Physical Verification:** Execute `bash scripts/hil_physical_run.sh` in Termux to verify 50Hz `0xAA` drive + 20Hz `0xAB` encoder feedback end-to-end.
