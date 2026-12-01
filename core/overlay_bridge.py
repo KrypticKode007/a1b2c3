@@ -17,6 +17,7 @@ from core.episodic_logger import log_interaction_episode
 from core.v10_swarm_curiosity import SwarmCuriosityEngine, SWARM_PORT
 from core.v11_patrol_tracker import VisualPatrolTracker
 from core.voice_intent_router import route_embodiment_intent
+from core.v13_odometry import ClosedLoopOdometryEngine
 
 
 HUD_HTML = """<!DOCTYPE html>
@@ -271,6 +272,7 @@ setInterval(pollStatus, 2000); pollStatus();
 _SLAM_WATCHDOG = ParasiticSpatialMirror()
 _SWARM_ENGINE = SwarmCuriosityEngine()
 _PATROL_TRACKER = VisualPatrolTracker()
+_ODOM_ENGINE = ClosedLoopOdometryEngine()
 
 
 class ReusableHTTPServer(HTTPServer):
@@ -307,6 +309,9 @@ def create_server(runtime: AurenRuntime, host: str = "127.0.0.1", port: int = 87
                     "waypoint_idx": _PATROL_TRACKER.wp_idx,
                     "waypoints": _PATROL_TRACKER.waypoints,
                     "laps_completed": _PATROL_TRACKER.laps_completed,
+                    "odometry_source": _ODOM_ENGINE.mode_label(),
+                    "encoder_packets": _ODOM_ENGINE.packets_received,
+                    "esp32_telemetry": _ODOM_ENGINE.last_telemetry,
                     "pose": _SLAM_WATCHDOG.pose,
                     "place_cells": _SLAM_WATCHDOG.place_cells,
                 })
@@ -332,6 +337,12 @@ def create_server(runtime: AurenRuntime, host: str = "127.0.0.1", port: int = 87
                 self._send_json(404, {"error": "not_found"})
 
         def do_POST(self) -> None:
+            if self.path == "/v13/odometry":
+                length = int(self.headers.get("Content-Length", "0"))
+                raw_b = self.rfile.read(length) if length > 0 else b""
+                res = _ODOM_ENGINE.ingest_packet(raw_b, _SLAM_WATCHDOG)
+                self._send_json(200 if res else 400, res or {"error": "invalid_cobs_odometry"})
+                return
             if self.path == "/v11/autopilot":
                 if _PATROL_TRACKER.autopilot_active:
                     self._send_json(200, _PATROL_TRACKER.stop_autopilot())
@@ -487,6 +498,7 @@ if __name__ == "__main__":
 
     rt = AurenRuntime(enable_voice=True, enable_vision=False, use_live_sensors=not args.mock)
     _SWARM_ENGINE.start_udp_mesh(_SLAM_WATCHDOG, lambda: MetabolicGovernor().evaluate_policy()["mode"])
+    _ODOM_ENGINE.start_udp_listener(_SLAM_WATCHDOG)
     srv = create_server(rt, host=args.host, port=args.port)
     print(f"Auren Overlay Bridge listening on http://{args.host}:{args.port} (mock={args.mock})")
     srv.serve_forever()

@@ -21,3 +21,11 @@
 3. **Connect Phone:** Connect Android Wi-Fi to **`Auren-Spinal-AP`** (`auren921600`) or plug in USB-OTG.
 4. **Test 50Hz Babble:** Open `http://127.0.0.1:8765` and tap **Babble**—wheels should pulse forward, reverse, yaw left, and yaw right for 3.3s, then lock back to `0V` on `STBY`.
 5. **Test Optical E-Stop:** Tap **Track** or **Patrol**, then wave your hand across the phone camera—`STBY` drops to `0V` immediately.
+
+## Wheel Encoder Wiring (`v13.0.0` Closed-Loop Odometry)
+
+| ESP32 Pin | Encoder Pin | Function |
+| :--- | :--- | :--- |
+| `GPIO 34` | `LEFT_ENC_OUT` | Left wheel pulse interrupt (`RISING`) |
+| `GPIO 35` | `RIGHT_ENC_OUT` | Right wheel pulse interrupt (`RISING`) |
+| `3V3` / `GND` | `VCC` / `GND` | Encoder sensor power (do not feed 5V into GPIO 34/35) |

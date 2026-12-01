@@ -77,3 +77,7 @@ nohup python3 -u auren_unified.py --server --no-voice --no-vision > auren_server
 ### v12.1.0 Upgrades
 * **2D Live Spatial Map Canvas (`HUD_HTML` `#slamMap`):** Real-time HTML5 radar canvas plotting visited Hippocampal Place Cells, numbered Patrol Waypoints, and live `(x, y, yaw)` heading.
 * **Interactive ESP32 Bench Test Wizard (`scripts/bench_test_esp32.sh`):** Detects USB-OTG or Wi-Fi SoftAP (`192.168.4.1:8888`), flashes firmware, and verifies 50Hz COBS drive + `STBY` E-Stop cutoff.
+
+## Closed-Loop Wheel Encoder Odometry (`v13.0.0` — `core/v13_odometry.py`)
+* **Bidirectional 20Hz ESP32 Telemetry (`0xAB` `<BBffH` COBS):** Streams real wheel-encoder linear and angular velocity from `GPIO 34`/`35` over USB Serial and `UDP 8889` into the 2D Hippocampal Place-Cell SLAM map.
+* **Live Odometry Mode Reporting (`GET /v11` & `POST /v13/odometry`):** Automatically switches `odometry_source` between `CLOSED_LOOP_ENCODER` and `OPEN_LOOP_DEAD_RECKONING`.
