@@ -5,6 +5,7 @@ try:
     import speech_recognition as sr
     SR_AVAILABLE = True
 except ImportError:
+    sr = None
     SR_AVAILABLE = False
 
 class AudioSensoryEngine:
@@ -35,24 +36,17 @@ class AudioSensoryEngine:
         )
 
     def listen_once(self, timeout: int = 6) -> Optional[str]:
-        if sys.platform != "darwin":
-            return "ERROR: Microphone listening requires macOS."
         if not SR_AVAILABLE:
-            return "ERROR: Install SpeechRecognition & pyaudio on macOS."
+            return "ERROR: Install SpeechRecognition and PyAudio to enable microphone input."
         rec = sr.Recognizer()
         with sr.Microphone() as src:
             rec.adjust_for_ambient_noise(src, duration=0.4)
             audio = rec.listen(src, timeout=timeout, phrase_time_limit=15)
-        try:
-            return rec.recognize_whisper(audio, model="base")
-        except Exception:
-            return rec.recognize_google(audio)
+        return rec.recognize_whisper(audio, model="base")
 
     def start_wake_word(self, on_trigger, wake_phrase: str = "hey auren") -> str:
-        if sys.platform != "darwin":
-            return "Wake-word daemon runs on macOS."
         if not SR_AVAILABLE:
-            return "Install SpeechRecognition and pyaudio on macOS."
+            return "Install SpeechRecognition and PyAudio to enable microphone input."
         if getattr(self, "_wake_running", False):
             return "Wake-word daemon already active."
         import threading
@@ -63,7 +57,7 @@ class AudioSensoryEngine:
                 try:
                     with sr.Microphone() as src:
                         audio = rec.listen(src, timeout=3, phrase_time_limit=6)
-                    heard = rec.recognize_google(audio).lower()
+                    heard = rec.recognize_whisper(audio, model="base").lower()
                     if wake_phrase in heard:
                         cmd = heard.split(wake_phrase, 1).pop().strip()
                         on_trigger(cmd)
@@ -191,8 +185,12 @@ class HandsFreeConversationLoop:
 
         if self.running:
             return "Hands-free loop already active."
+        if not SR_AVAILABLE:
+            return "ERROR: Install SpeechRecognition and PyAudio to enable microphone input."
+        vad_status = self.vad.start_background_mic()
+        if vad_status.startswith("sounddevice not installed"):
+            return vad_status
         self.running = True
-        self.vad.start_background_mic()
 
         def _loop():
             while self.running:

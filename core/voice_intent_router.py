@@ -5,6 +5,18 @@ from core.dream_consolidator import DreamConsolidator
 from core.metabolic_governor import MetabolicGovernor
 
 
+def is_embodiment_intent_candidate(text: str) -> bool:
+    lowered = (text or "").strip().lower()
+    phrases = (
+        "emergency stop", "e-stop", "estop", "halt", "freeze", "stop moving", "abort",
+        "clear estop", "clear stop", "disengage stop", "reset stop", "resume drive",
+        "dream now", "go to sleep", "consolidate memory", "sleep cycle", "autopilot",
+        "babble", "calibrate motor", "self calibrate", "explore", "curiosity", "scout",
+        "patrol", "waypoint", "track target", "follow me", "visual track",
+    )
+    return any(phrase in lowered for phrase in phrases)
+
+
 def route_embodiment_intent(
     text: str,
     runtime: Any,
@@ -13,8 +25,9 @@ def route_embodiment_intent(
     tracker: Any,
     spinal_link_cls: Any,
     tilt_fn: Any,
+    allow_voice_intents: bool = True,
 ) -> dict | None:
-    """Detects physical/autonomic voice commands in /tick and executes them immediately."""
+    """Detects explicit embodiment commands and executes them when enabled."""
     t = (text or "").strip().lower()
     if not t:
         return None
@@ -25,6 +38,13 @@ def route_embodiment_intent(
         tracker.stop_autopilot()
         res = runtime.set_manual_estop(True)
         return {"intent": "ESTOP", "spoken_ack": "Emergency stop engaged. Motors locked.", "data": res}
+
+    if not allow_voice_intents and is_embodiment_intent_candidate(t):
+        return {
+            "intent": "INTENT_DISABLED",
+            "spoken_ack": "Voice actions are disabled. Set AUREN_ENABLE_VOICE_INTENTS=1 to enable them.",
+            "data": {"status": "disabled"},
+        }
 
     # 2. Clear E-Stop / Resume
     if any(k in t for k in ("clear estop", "clear stop", "disengage stop", "reset stop", "resume drive")):

@@ -17,13 +17,20 @@ class ToolRegistry:
         self._tools: Dict[str, ToolSpec] = dict()
 
     def register(self, name: str, description: str, fn: Callable[..., Any], parameters: Dict[str, Any] = None):
-        schema = parameters or dict(type="object", properties=dict())
+        schema = dict(parameters or dict(type="object", properties=dict()))
+        if schema.get("type") == "object":
+            schema.setdefault("additionalProperties", False)
         self._tools.update({name: ToolSpec(name=name, description=description, fn=fn, parameters=schema)})
 
     def invoke(self, name: str, **kwargs) -> Dict[str, Any]:
         if name not in self._tools:
             return dict(ok=False, error=f"Unknown tool: {name}")
         spec = self._tools.get(name)
+        if not spec.parameters.get("additionalProperties", True):
+            unexpected = sorted(set(kwargs) - set(spec.parameters.get("properties", {})))
+            if unexpected:
+                spec.failures += 1
+                return dict(ok=False, tool=name, error=f"Unexpected argument(s): {', '.join(unexpected)}")
         t0 = time.perf_counter()
         try:
             res = spec.fn(**kwargs)
