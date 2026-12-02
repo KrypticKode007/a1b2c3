@@ -1,21 +1,61 @@
 #!/usr/bin/env bash
-set -e
+set -euo pipefail
+
 if [[ "$(uname -s)" != "Darwin" ]]; then
-  echo "Error: setup_macos_app.sh must be run on macOS."
+  echo "Error: setup_macos_app.sh must be run on macOS." >&2
   exit 1
 fi
+
 REPO_DIR="$(cd "$(dirname "$0")" && pwd)"
-pip3 install --user opencv-python openai SpeechRecognition openai-whisper pyaudio rumps fastapi uvicorn websockets aiohttp numpy sounddevice torch pytest pypdf python-docx pywebview >/dev/null 2>&1 || true
+PYTHON="${PYTHON:-python3}"
+
+if ! "$PYTHON" -c 'import sys; sys.exit(0 if sys.version_info >= (3, 10) else 1)'; then
+  echo "Error: Python 3.10 or newer is required." >&2
+  exit 1
+fi
+
+"$PYTHON" -m venv "$REPO_DIR/.venv"
+"$REPO_DIR/.venv/bin/python" -m pip install --upgrade pip
+"$REPO_DIR/.venv/bin/python" -m pip install -r "$REPO_DIR/requirements.txt"
+
+if ! command -v ollama >/dev/null 2>&1; then
+  echo "Ollama is not installed. Install it from https://ollama.com, then run:"
+  echo "  ollama pull llama3.2:1b"
+  echo "  ollama pull qwen2.5-coder:3b"
+else
+  echo "Ensure these local models are available:"
+  echo "  ollama pull llama3.2:1b"
+  echo "  ollama pull qwen2.5-coder:3b"
+fi
+
 APP_DIR="/Applications/Auren.app"
-[ ! -w "/Applications" ] && APP_DIR="$HOME/Applications/Auren.app"
+if [[ ! -w "/Applications" ]]; then
+  APP_DIR="$HOME/Applications/Auren.app"
+fi
 mkdir -p "$APP_DIR/Contents/MacOS"
-printf "%s\n" "<?xml version=\"1.0\" encoding=\"UTF-8\"?>" "<!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\" \"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">" "<plist version=\"1.0\"><dict>" "<key>CFBundleExecutable</key><string>AurenLauncher</string>" "<key>CFBundleIdentifier</key><string>com.kryptickode007.auren</string>" "<key>CFBundleName</key><string>Auren</string>" "<key>CFBundleVersion</key><string>5.3</string>" "<key>CFBundlePackageType</key><string>APPL</string>" "</dict></plist>" > "$APP_DIR/Contents/Info.plist"
-printf "#!/usr/bin/env bash\nosascript -e \"tell application \\\"Terminal\\\" to do script \\\"cd '$REPO_DIR' && git pull origin main --rebase --autostash >/dev/null 2>&1 || true; python3 auren_unified.py\\\"\"\nosascript -e \"tell application \\\"Terminal\\\" to activate\"\n" > "$APP_DIR/Contents/MacOS/AurenLauncher"
+cat > "$APP_DIR/Contents/Info.plist" <<'PLIST'
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+<key>CFBundleExecutable</key><string>AurenLauncher</string>
+<key>CFBundleIdentifier</key><string>com.kryptickode007.auren</string>
+<key>CFBundleName</key><string>Auren</string>
+<key>CFBundleVersion</key><string>0.1.0</string>
+<key>CFBundlePackageType</key><string>APPL</string>
+</dict></plist>
+PLIST
+{
+  printf '#!/usr/bin/env bash\n'
+  printf 'REPO_DIR=%q\n' "$REPO_DIR"
+  cat <<'LAUNCHER'
+if [[ ! -x "$REPO_DIR/Launch_Auren.command" ]]; then
+  osascript -e 'display alert "Auren launcher was not found in the repository."'
+  exit 1
+fi
+open "$REPO_DIR/Launch_Auren.command"
+LAUNCHER
+} > "$APP_DIR/Contents/MacOS/AurenLauncher"
 chmod +x "$APP_DIR/Contents/MacOS/AurenLauncher"
-PLIST="$HOME/Library/LaunchAgents/com.kryptickode007.auren.sync.plist"
-mkdir -p "$HOME/Library/LaunchAgents"
-printf "%s\n" "<?xml version=\"1.0\" encoding=\"UTF-8\"?>" "<!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\" \"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">" "<plist version=\"1.0\"><dict>" "<key>Label</key><string>com.kryptickode007.auren.sync</string>" "<key>ProgramArguments</key><array><string>/usr/bin/git</string><string>-C</string><string>$REPO_DIR</string><string>pull</string><string>origin</string><string>main</string></array>" "<key>StartInterval</key><integer>300</integer>" "<key>RunAtLoad</key><true/>" "</dict></plist>" > "$PLIST"
-launchctl unload "$PLIST" 2>/dev/null || true
-launchctl load "$PLIST"
-echo "Installed Spotlight app: $APP_DIR"
-echo "Installed 5-min GitHub auto-sync daemon: $PLIST"
+
+echo "Installed Auren app at: $APP_DIR"
+echo "The app no longer auto-pulls code or installs a background sync job."

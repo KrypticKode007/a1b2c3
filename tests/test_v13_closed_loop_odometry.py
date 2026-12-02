@@ -15,12 +15,11 @@ def test_cobs_0xAB_odometry_roundtrip():
     assert parsed["esp32_uptime_s"] == 42
 
 
-def test_closed_loop_slam_pose_update_and_http_route():
+def test_closed_loop_slam_pose_update_and_http_route(server_runner):
     rt = AurenRuntime(use_live_sensors=False)
     srv = create_server(rt, host="127.0.0.1", port=0)
     port = srv.server_address[1]
-    t = threading.Thread(target=srv.serve_forever, daemon=True)
-    t.start()
+    server_runner.start(srv)
     try:
         pkt = build_odometry_packet(estop=False, linear_x=0.50, angular_z=0.0, uptime_s=10)
         req = urllib.request.Request(f"http://127.0.0.1:{port}/v13/odometry", data=pkt, method="POST")
@@ -33,7 +32,7 @@ def test_closed_loop_slam_pose_update_and_http_route():
             assert d11["odometry_source"] == "CLOSED_LOOP_ENCODER"
             assert d11["encoder_packets"] >= 1
     finally:
-        srv.shutdown()
+        server_runner.stop(srv)
 
 
 def test_udp_8889_closed_loop_listener():
@@ -45,21 +44,18 @@ def test_udp_8889_closed_loop_listener():
     slam.place_cells = {}
     slam.save_map = lambda: None
 
-    # Bind ephemeral UDP port to avoid colliding with live background daemon
-    probe = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-    probe.bind(("127.0.0.1", 0))
-    test_port = probe.getsockname()[1]
-    probe.close()
-
     eng = ClosedLoopOdometryEngine()
-    eng.start_udp_listener(slam, port=test_port)
-    time.sleep(0.1)
+    test_port = eng.start_udp_listener(slam, port=0, host="127.0.0.1")
+    try:
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as tx:
+            tx.sendto(build_odometry_packet(False, 0.4, 0.2, uptime_s=7), ("127.0.0.1", test_port))
 
-    tx = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-    tx.sendto(build_odometry_packet(False, 0.4, 0.2, uptime_s=7), ("127.0.0.1", test_port))
-    tx.close()
-
-    time.sleep(0.15)
-    eng._running = False
-    assert eng.packets_received >= 1
-    assert eng.mode_label() == "CLOSED_LOOP_ENCODER"
+        deadline = time.monotonic() + 2.0
+        while eng.packets_received == 0 and time.monotonic() < deadline:
+            time.sleep(0.01)
+        assert eng.packets_received == 1
+        assert eng.mode_label() == "CLOSED_LOOP_ENCODER"
+    finally:
+        eng.stop()
+    assert eng._udp_thread is None
+    assert eng._serial_thread is None

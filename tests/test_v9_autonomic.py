@@ -64,7 +64,7 @@ def test_dream_consolidator_cycle():
     assert res["status"] == "consolidated"
 
 
-def test_overlay_bridge_v9_routes():
+def test_overlay_bridge_v9_routes(server_runner):
     import urllib.request, json, threading
     from core.runtime import AurenRuntime
     from core.overlay_bridge import create_server
@@ -72,8 +72,7 @@ def test_overlay_bridge_v9_routes():
     rt = AurenRuntime(use_live_sensors=False)
     srv = create_server(rt, host="127.0.0.1", port=0)
     port = srv.server_address[1]
-    t = threading.Thread(target=srv.serve_forever, daemon=True)
-    t.start()
+    server_runner.start(srv)
     try:
         with urllib.request.urlopen(f"http://127.0.0.1:{port}/v9", timeout=3) as r:
             data = json.loads(r.read().decode())
@@ -83,10 +82,10 @@ def test_overlay_bridge_v9_routes():
             dream = json.loads(r.read().decode())
             assert dream["status"] == "consolidated"
     finally:
-        srv.shutdown()
+        server_runner.stop(srv)
 
 
-def test_tick_logs_and_dreams_episode():
+def test_tick_logs_and_dreams_episode(tmp_path, monkeypatch, server_runner):
     import urllib.request, json, threading
     from pathlib import Path
     from core.runtime import AurenRuntime
@@ -95,8 +94,7 @@ def test_tick_logs_and_dreams_episode():
     rt = AurenRuntime(use_live_sensors=False)
     srv = create_server(rt, host="127.0.0.1", port=0)
     port = srv.server_address[1]
-    t = threading.Thread(target=srv.serve_forever, daemon=True)
-    t.start()
+    server_runner.start(srv)
     try:
         body = json.dumps({"text": "Calibrate forward drive", "utility_score": 0.9}).encode()
         req = urllib.request.Request(f"http://127.0.0.1:{port}/tick", data=body, headers={"Content-Type": "application/json"}, method="POST")
@@ -109,9 +107,9 @@ def test_tick_logs_and_dreams_episode():
             dream_res = json.loads(r.read().decode())
             assert dream_res["status"] == "consolidated"
             assert dream_res["episodes"] >= 1
-            assert (Path.home() / ".auren" / "Modelfile.dream").exists()
+            assert (tmp_path / ".auren" / "Modelfile.dream").exists()
     finally:
-        srv.shutdown()
+        server_runner.stop(srv)
 
 
 def test_dual_spinal_link_udp_broadcast(monkeypatch):
@@ -167,7 +165,7 @@ def test_v10_swarm_sync_and_curiosity():
     assert "target_cell" in frontier and frontier["novelty_score"] > 0.0
 
 
-def test_v10_explore_endpoint_and_estop_guard():
+def test_v10_explore_endpoint_and_estop_guard(server_runner):
     import urllib.request, urllib.error, json, threading
     from core.runtime import AurenRuntime
     from core.overlay_bridge import create_server
@@ -175,8 +173,7 @@ def test_v10_explore_endpoint_and_estop_guard():
     rt = AurenRuntime(use_live_sensors=False)
     srv = create_server(rt, host="127.0.0.1", port=0)
     port = srv.server_address[1]
-    t = threading.Thread(target=srv.serve_forever, daemon=True)
-    t.start()
+    server_runner.start(srv)
     try:
         req = urllib.request.Request(f"http://127.0.0.1:{port}/v10/explore", method="POST")
         with urllib.request.urlopen(req, timeout=5) as r:
@@ -191,4 +188,4 @@ def test_v10_explore_endpoint_and_estop_guard():
         except urllib.error.HTTPError as err:
             assert err.code == 409
     finally:
-        srv.shutdown()
+        server_runner.stop(srv)

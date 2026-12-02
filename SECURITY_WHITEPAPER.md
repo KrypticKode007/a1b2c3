@@ -1,10 +1,15 @@
-# Auren Security & Data Privacy Architecture
+# Auren Security and Privacy Notes
 
-## Executive Summary
-Auren Workstation is engineered for air-gapped and privacy-sensitive environments (legal, healthcare, finance, and proprietary R&D). **Zero user documents, voice recordings, camera frames, or prompts ever leave the local machine.**
+## Current behavior
 
-## Core Security Guarantees
-1. **100% Local Inference & Embeddings:** All LLM routing (`llama3.2:1b`, `qwen2.5-coder:3b`) and vector embeddings (`nomic-embed-text`) execute locally via Ollama and Apple MLX/MPS.
-2. **Local-Only SQLite WAL Storage:** Episodic ACT-R memories and Graph-RAG indexes are stored in a local SQLite database (`telemetry_db.py`) encrypted at rest by macOS FileVault.
-3. **Isolated Code Execution Sandbox:** Quantitative queries verified via `core/code_verifier.py` run in a restricted subprocess with timeout guards to prevent runaway execution.
-4. **Zero Outbound Telemetry:** No third-party analytics SDKs, crash reporters, or cloud API keys are required or bundled.
+* The default text-generation provider is Ollama at `127.0.0.1:11434`. An API key in the environment does not switch the provider.
+* A hosted or other OpenAI-compatible provider is used only when `LLM_PROVIDER=openai-compatible` is explicitly set. `LLM_API_KEY` or `OPENAI_API_KEY` may then be used as credentials; `LLM_BASE_URL` can select an endpoint.
+* Voice transcription uses local Whisper. The previous Google transcription fallback has been removed. Whisper weights may need to be downloaded before first use.
+* SQLite memory and the local document vault are stored on disk without application-level encryption. On macOS, encryption at rest depends on the user's FileVault configuration.
+* The HUD, HTTP servers, WebSocket bridges, optional hardware integrations, and model downloads have separate network behavior. This project has not undergone a complete network-traffic audit, so it should not be described as universally air-gapped or as guaranteeing that no data can leave the machine.
+
+## Practical guidance
+
+Do not index sensitive documents unless you understand where the configured model endpoint and local files reside. Keep `LLM_PROVIDER` unset or set to `ollama` for local inference. Do not expose HUD or bridge ports to untrusted networks.
+
+Robotics interlocks in this code are experimental software controls. Use a separate, physical emergency stop and supervised testing; no software test suite certifies safe motor operation.

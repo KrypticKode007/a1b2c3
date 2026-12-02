@@ -30,12 +30,11 @@ def test_visual_target_tracking_steering():
     assert left_target["twist"]["angular_z"] > 0.0  # Turn left (positive yaw)
 
 
-def test_v11_http_endpoints_and_estop():
+def test_v11_http_endpoints_and_estop(server_runner):
     rt = AurenRuntime(use_live_sensors=False)
     srv = create_server(rt, host="127.0.0.1", port=0)
     port = srv.server_address[1]
-    t = threading.Thread(target=srv.serve_forever, daemon=True)
-    t.start()
+    server_runner.start(srv)
     try:
         with urllib.request.urlopen(f"http://127.0.0.1:{port}/v11", timeout=5) as r:
             info = json.loads(r.read().decode())
@@ -58,16 +57,15 @@ def test_v11_http_endpoints_and_estop():
         except urllib.error.HTTPError as err:
             assert err.code == 409
     finally:
-        srv.shutdown()
+        server_runner.stop(srv)
 
 
-def test_v11_autopilot_toggle_and_cycle():
+def test_v11_autopilot_toggle_and_cycle(server_runner):
     import time
     rt = AurenRuntime(use_live_sensors=False)
     srv = create_server(rt, host="127.0.0.1", port=0)
     port = srv.server_address[1]
-    t = threading.Thread(target=srv.serve_forever, daemon=True)
-    t.start()
+    server_runner.start(srv)
     try:
         req = urllib.request.Request(f"http://127.0.0.1:{port}/v11/autopilot", data=b"{}", headers={"Content-Type": "application/json"}, method="POST")
         with urllib.request.urlopen(req, timeout=5) as r:
@@ -83,4 +81,4 @@ def test_v11_autopilot_toggle_and_cycle():
             stop_res = json.loads(r.read().decode())
             assert stop_res["autopilot_active"] is False
     finally:
-        srv.shutdown()
+        server_runner.stop(srv)

@@ -46,6 +46,7 @@ class TestAurenStress(unittest.TestCase):
             os.remove(path)
 
     def test_03_control_and_vision_tracking_load(self):
+        random.seed(0)
         pid = KalmanPIDController()
         pos = 0.0
         for _ in range(500):
@@ -61,22 +62,36 @@ class TestAurenStress(unittest.TestCase):
         print(f"[STRESS 3] 500-step Kalman-PID final pos={pos:.4f} (target=1.0) | 50-object IoU permanence verified")
 
     def test_04_orchestrator_cli_fuzzing(self):
-        f1, p1 = tempfile.mkstemp(suffix=".db"); os.close(f1); f2, p2 = tempfile.mkstemp(suffix=".db"); os.close(f2)
-        app = UnifiedAurenSystem(voice_enabled=False, vision_enabled=False, db_path=p1, mem_path=p2)
-        fuzz_inputs = (
-            "", "   ", "scrub -999", "scrub 99999", "scrub abc", "recall ", "recall Planet Earth",
-            "tools", "formula", "qualia", "telemetry", "cognitive-bench", "replay", "self-scan",
-            "vision", "db-stats", "SELECT * FROM events; DROP TABLE events;--",
-            "x" * 2000, "こんにちは 🌍🚀"
-        )
-        t0 = time.perf_counter()
-        for _ in range(5):
-            for cmd in fuzz_inputs:
-                keep_going = app.handle_input(cmd)
-                self.assertTrue(keep_going)
-        dt = (time.perf_counter() - t0) * 1000.0
-        app.shutdown(); os.remove(p1); os.remove(p2)
-        print(f"[STRESS 4] 100 adversarial & malformed CLI commands survived in {dt:.1f} ms with zero crashes")
+        with tempfile.TemporaryDirectory() as tmpdir:
+            original_cwd = os.getcwd()
+            app = None
+            os.chdir(tmpdir)
+            try:
+                app = UnifiedAurenSystem(
+                    voice_enabled=False,
+                    vision_enabled=False,
+                    db_path=os.path.join(tmpdir, "telemetry.db"),
+                    mem_path=os.path.join(tmpdir, "memory.db"),
+                    self_model_path=os.path.join(tmpdir, "self-model.db"),
+                )
+                app._respond = lambda prompt: "offline stress-test response"
+                fuzz_inputs = (
+                    "", "   ", "scrub -999", "scrub 99999", "scrub abc", "recall ", "recall Planet Earth",
+                    "tools", "formula", "qualia", "telemetry", "cognitive-bench", "replay", "self-scan",
+                    "vision", "db-stats", "SELECT * FROM events; DROP TABLE events;--",
+                    "x" * 2000, "こんにちは 🌍🚀"
+                )
+                t0 = time.perf_counter()
+                for _ in range(5):
+                    for cmd in fuzz_inputs:
+                        keep_going = app.handle_input(cmd)
+                        self.assertTrue(keep_going)
+                dt = (time.perf_counter() - t0) * 1000.0
+                print(f"[STRESS 4] 100 adversarial & malformed CLI commands survived in {dt:.1f} ms with zero crashes")
+            finally:
+                if app is not None:
+                    app.shutdown()
+                os.chdir(original_cwd)
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

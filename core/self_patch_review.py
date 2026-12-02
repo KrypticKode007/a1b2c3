@@ -37,8 +37,18 @@ class SelfPatchReview:
         if not self.root.is_dir():
             raise NotADirectoryError(str(self.root))
         default_dir = Path.home() / ".auren" / "self_patch_reviews"
-        self.review_dir = Path(review_dir or default_dir).expanduser()
+        self.review_dir = Path(review_dir or default_dir).expanduser().resolve()
+        try:
+            self.review_dir.relative_to(self.root)
+        except ValueError:
+            pass
+        else:
+            raise ValueError("The self-patch review directory must be outside the repository.")
         self.review_dir.mkdir(parents=True, exist_ok=True, mode=0o700)
+        os.chmod(self.review_dir, 0o700)
+        self.run_dir = self.review_dir / "runs"
+        self.run_dir.mkdir(parents=True, exist_ok=True, mode=0o700)
+        os.chmod(self.run_dir, 0o700)
 
     def propose(self, description: str, patch: str, tests: Iterable[str]) -> Dict[str, Any]:
         if not isinstance(description, str):
@@ -66,6 +76,7 @@ class SelfPatchReview:
             "base_state": base_state,
             "tests": test_paths,
             "status": "draft",
+            "workspace_path": None,
             "created_at": time.time(),
             "test_result": None,
         }
@@ -90,49 +101,53 @@ class SelfPatchReview:
         self._assert_base_state(proposal)
 
         started = time.perf_counter()
-        with tempfile.TemporaryDirectory(prefix="auren-self-patch-") as temp_dir:
-            worktree = Path(temp_dir) / "repo"
-            worktree.mkdir()
-            copied_bytes = self._copy_workspace(self.root, worktree)
-            self._run_git_apply_check(worktree, proposal["patch"])
-            self._run_git_apply(worktree, proposal["patch"])
-            for test_path in proposal["tests"]:
-                candidate = worktree / test_path
-                if not candidate.is_file():
-                    raise ValueError(f"Test file does not exist in the candidate workspace: {test_path}")
+        run_workspace = Path(tempfile.mkdtemp(prefix=f"{proposal_id}-", dir=self.run_dir))
+        os.chmod(run_workspace, 0o700)
+        proposal["workspace_path"] = str(run_workspace)
+        self._save(proposal)
 
-            home = Path(temp_dir) / "home"
-            home.mkdir()
-            env = {
-                "HOME": str(home),
-                "PATH": os.environ.get("PATH", ""),
-                "PYTHONDONTWRITEBYTECODE": "1",
-                "PYTEST_DISABLE_PLUGIN_AUTOLOAD": "1",
-                "CI": "1",
-            }
-            for key in ("SYSTEMROOT", "WINDIR", "TMP", "TEMP"):
-                if key in os.environ:
-                    env[key] = os.environ[key]
+        worktree = run_workspace / "repo"
+        worktree.mkdir()
+        copied_bytes = self._copy_workspace(self.root, worktree)
+        self._run_git_apply_check(worktree, proposal["patch"])
+        self._run_git_apply(worktree, proposal["patch"])
+        for test_path in proposal["tests"]:
+            candidate = worktree / test_path
+            if not candidate.is_file():
+                raise ValueError(f"Test file does not exist in the retained workspace: {test_path}")
 
-            try:
-                result = subprocess.run(
-                    [sys.executable, "-m", "pytest", "-q", *proposal["tests"]],
-                    cwd=worktree,
-                    env=env,
-                    capture_output=True,
-                    text=True,
-                    timeout=_TEST_TIMEOUT_SECONDS,
-                    check=False,
-                )
-                passed = result.returncode == 0
-                output = (result.stdout + result.stderr).strip()[-8000:]
-                returncode = result.returncode
-            except subprocess.TimeoutExpired as exc:
-                passed = False
-                returncode = -1
-                output = "Tests timed out after 300 seconds."
-                if exc.stdout or exc.stderr:
-                    output += "\n" + str(exc.stdout or "")[-3000:] + str(exc.stderr or "")[-3000:]
+        home = run_workspace / "home"
+        home.mkdir(mode=0o700)
+        env = {
+            "HOME": str(home),
+            "PATH": os.environ.get("PATH", ""),
+            "PYTHONDONTWRITEBYTECODE": "1",
+            "PYTEST_DISABLE_PLUGIN_AUTOLOAD": "1",
+            "CI": "1",
+        }
+        for key in ("SYSTEMROOT", "WINDIR", "TMP", "TEMP"):
+            if key in os.environ:
+                env[key] = os.environ[key]
+
+        try:
+            result = subprocess.run(
+                [sys.executable, "-m", "pytest", "-q", *proposal["tests"]],
+                cwd=worktree,
+                env=env,
+                capture_output=True,
+                text=True,
+                timeout=_TEST_TIMEOUT_SECONDS,
+                check=False,
+            )
+            passed = result.returncode == 0
+            output = (result.stdout + result.stderr).strip()[-8000:]
+            returncode = result.returncode
+        except subprocess.TimeoutExpired as exc:
+            passed = False
+            returncode = -1
+            output = "Tests timed out after 300 seconds."
+            if exc.stdout or exc.stderr:
+                output += "\n" + str(exc.stdout or "")[-3000:] + str(exc.stderr or "")[-3000:]
 
         proposal["status"] = "tested" if passed else "failed"
         proposal["test_result"] = {
@@ -140,10 +155,12 @@ class SelfPatchReview:
             "returncode": returncode,
             "elapsed_seconds": round(time.perf_counter() - started, 3),
             "snapshot_bytes": copied_bytes,
+            "workspace_path": str(run_workspace),
             "output": output,
             "isolation_note": (
-                "Tests ran against a temporary copy with a temporary HOME and without inherited credentials. "
-                "This is workspace isolation, not an operating-system security sandbox."
+                "Tests ran against a retained workspace copy with a temporary HOME and without inherited "
+                "credentials. The workspace remains until manually deleted. This is workspace isolation, "
+                "not an operating-system security sandbox."
             ),
         }
         self._save(proposal)
@@ -182,7 +199,10 @@ class SelfPatchReview:
     def _summary(proposal: Dict[str, Any]) -> Dict[str, Any]:
         return {
             key: proposal[key]
-            for key in ("id", "description", "files", "tests", "status", "created_at", "test_result")
+            for key in (
+                "id", "description", "files", "tests", "status", "workspace_path",
+                "created_at", "test_result",
+            )
             if key in proposal
         }
 

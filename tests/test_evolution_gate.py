@@ -1,14 +1,11 @@
 import asyncio
+import statistics
 import time
 import numpy as np
 import pytest
 from core.memory_ranker import CognitiveMemoryStore
 from core.audio_pipeline import StreamingVoicePipeline
 from audio_module import SileroVADMonitor
-
-GOLDEN_QUERIES = [
-    {"query_vec": np.ones(384, dtype=np.float32), "expected_id": 1},
-]
 
 MAX_LATENCY_MS = 150.0
 MIN_RECALL_AT_5 = 0.80
@@ -28,20 +25,45 @@ def temp_memory_store(tmp_path):
 def test_retrieval_latency_gate(temp_memory_store):
     """Fails candidate config if memory lookup exceeds latency budget."""
     query = np.ones(384, dtype=np.float32)
-    start = time.perf_counter()
-    temp_memory_store.retrieve_top_k(query, k=5)
-    elapsed_ms = (time.perf_counter() - start) * 1000.0
-    assert elapsed_ms < MAX_LATENCY_MS, f"Latency {elapsed_ms:.2f}ms exceeded {MAX_LATENCY_MS}ms gate"
+    for _ in range(5):
+        temp_memory_store.retrieve_top_k(query, k=5)
+    samples_ms = []
+    for _ in range(25):
+        start = time.perf_counter()
+        temp_memory_store.retrieve_top_k(query, k=5)
+        samples_ms.append((time.perf_counter() - start) * 1000.0)
+    median_ms = statistics.median(samples_ms)
+    assert median_ms < MAX_LATENCY_MS, f"Median latency {median_ms:.2f}ms exceeded {MAX_LATENCY_MS}ms gate"
 
 def test_memory_recall_accuracy(temp_memory_store):
-    """Fails candidate config if tuning parameters degrade Recall@5."""
+    """Checks Recall@5 across independent queries and distractor memories."""
+    golden_queries = []
+    for index in range(5):
+        query_vec = np.zeros(384, dtype=np.float32)
+        query_vec[index] = 1.0
+        cursor = temp_memory_store.conn.execute(
+            "INSERT INTO memories (content, embedding, last_accessed_ts, access_count) "
+            "VALUES (?, ?, ?, ?)",
+            (f"Golden memory {index}", query_vec.tobytes(), time.time(), 5),
+        )
+        golden_queries.append({"query_vec": query_vec, "expected_id": cursor.lastrowid})
+    for index in range(30):
+        distractor = np.zeros(384, dtype=np.float32)
+        distractor[100 + index] = 1.0
+        temp_memory_store.conn.execute(
+            "INSERT INTO memories (content, embedding, last_accessed_ts, access_count) "
+            "VALUES (?, ?, ?, ?)",
+            (f"Distractor {index}", distractor.tobytes(), time.time(), 5),
+        )
+    temp_memory_store.conn.commit()
+
     hits = 0
-    for item in GOLDEN_QUERIES:
+    for item in golden_queries:
         results = temp_memory_store.retrieve_top_k(item["query_vec"], k=5, decay_lambda=0.01)
         retrieved_ids = [r[1] for r in results]
         if item["expected_id"] in retrieved_ids:
             hits += 1
-    recall = hits / len(GOLDEN_QUERIES)
+    recall = hits / len(golden_queries)
     assert recall >= MIN_RECALL_AT_5, f"Recall@5 ({recall:.2f}) fell below baseline ({MIN_RECALL_AT_5})"
 
 def test_barge_in_queue_flush():
@@ -65,32 +87,46 @@ def test_vad_silence_vs_speech():
     loud_score = vad.score_chunk(np.full(512, 0.25, dtype=np.float32))
     assert loud_score > silence_score
 
-def test_unified_embed_and_benchmark_telemetry(tmp_path):
+def test_unified_embed_and_benchmark_telemetry(tmp_path, monkeypatch):
     """Verifies offline embedding fallback and benchmark telemetry logging in CI."""
+    import auren_unified
     from auren_unified import UnifiedAurenSystem
+
+    monkeypatch.chdir(tmp_path)
     app = UnifiedAurenSystem(
         voice_enabled=False,
         vision_enabled=False,
         db_path=str(tmp_path / "tel.db"),
         mem_path=str(tmp_path / "mem.db"),
+        self_model_path=str(tmp_path / "self-model.db"),
     )
+
+    def ollama_unavailable(*args, **kwargs):
+        raise OSError("Ollama not running")
+
+    monkeypatch.setattr(auren_unified.urllib.request, "urlopen", ollama_unavailable)
+    app.llm_client = None
     vec = app._embed_text("Verify telemetry pipeline")
     assert vec.shape == (384,)
+    assert app.last_embed_mode == "offline_hash"
+    assert app.last_embed_error == "Ollama not running"
     reply = app._respond("Ping benchmark check")
     assert isinstance(reply, str) and len(reply) > 0
     assert len(app.turn_latencies_ms) == 1
     app.shutdown()
 
-def test_hands_free_and_vision_episode_bridge(tmp_path):
+def test_hands_free_and_vision_episode_bridge(tmp_path, monkeypatch):
     """Verifies hands-free utterance routing and cooldown-throttled vision ACT-R logging."""
     from auren_unified import UnifiedAurenSystem
     from core.memory_ranker import CognitiveMemoryStore
 
+    monkeypatch.chdir(tmp_path)
     app = UnifiedAurenSystem(
         voice_enabled=False,
         vision_enabled=False,
         db_path=str(tmp_path / "hf_tel.db"),
         mem_path=str(tmp_path / "hf_mem.db"),
+        self_model_path=str(tmp_path / "hf_self_model.db"),
     )
     app.actr_memory.conn.close()
     app.actr_memory = CognitiveMemoryStore(db_path=str(tmp_path / "hf_actr.db"))

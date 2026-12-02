@@ -1,4 +1,7 @@
+import os
+import stat
 import subprocess
+from pathlib import Path
 
 import pytest
 
@@ -59,6 +62,12 @@ def test_candidate_patch_requires_explicit_apply_after_isolated_tests(tmp_path):
     assert tested["status"] == "tested"
     assert tested["test_result"]["passed"] is True
     assert "not an operating-system security sandbox" in tested["test_result"]["isolation_note"]
+    workspace = Path(tested["workspace_path"])
+    assert workspace.is_dir()
+    assert workspace == Path(tested["test_result"]["workspace_path"])
+    assert (workspace / "repo" / "value.py").read_text(encoding="utf-8") == "value = 2\n"
+    if os.name == "posix":
+        assert stat.S_IMODE(workspace.stat().st_mode) == 0o700
     assert (root / "value.py").read_text(encoding="utf-8") == "value = 1\n"
 
     applied = review.apply(proposal["id"])
@@ -76,6 +85,13 @@ def test_patch_cannot_escape_repository(tmp_path):
         review.propose("Unsafe path", patch, ["tests/test_value.py"])
 
 
+def test_review_directory_must_be_outside_repository(tmp_path):
+    root = _repository(tmp_path)
+
+    with pytest.raises(ValueError, match="outside the repository"):
+        SelfPatchReview(root, root / "reviews")
+
+
 def test_failed_tests_prevent_application(tmp_path):
     root = _repository(tmp_path)
     review = SelfPatchReview(root, tmp_path / "reviews")
@@ -86,6 +102,9 @@ def test_failed_tests_prevent_application(tmp_path):
 
     assert result["status"] == "failed"
     assert result["test_result"]["passed"] is False
+    workspace = Path(result["workspace_path"])
+    assert workspace.is_dir()
+    assert (workspace / "repo" / "value.py").read_text(encoding="utf-8") == "value = 3\n"
     with pytest.raises(ValueError, match="successfully tested"):
         review.apply(proposal["id"])
     assert (root / "value.py").read_text(encoding="utf-8") == "value = 1\n"

@@ -1,6 +1,7 @@
 import argparse
 import base64
 import json
+import os
 import shutil
 import subprocess
 import time
@@ -469,6 +470,7 @@ def create_server(runtime: AurenRuntime, host: str = "127.0.0.1", port: int = 87
                     tracker=_PATROL_TRACKER,
                     spinal_link_cls=DualSpinalLink,
                     tilt_fn=lambda: read_device_tilt() if runtime.use_live_sensors else {"roll_deg": 0.0, "pitch_deg": 0.0},
+                    allow_voice_intents=os.getenv("AUREN_ENABLE_VOICE_INTENTS", "").lower() in {"1", "true", "yes"},
                 )
                 if intent_res is not None:
                     ep = log_interaction_episode(

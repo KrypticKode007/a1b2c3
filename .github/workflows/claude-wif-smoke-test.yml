@@ -1,0 +1,56 @@
+name: Claude WIF smoke test
+
+on:
+  workflow_dispatch:
+
+permissions:
+  id-token: write
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    env:
+      ANTHROPIC_FEDERATION_RULE_ID: ${{ vars.ANTHROPIC_FEDERATION_RULE_ID }}
+      ANTHROPIC_ORGANIZATION_ID: ${{ vars.ANTHROPIC_ORGANIZATION_ID }}
+      ANTHROPIC_SERVICE_ACCOUNT_ID: ${{ vars.ANTHROPIC_SERVICE_ACCOUNT_ID }}
+      ANTHROPIC_IDENTITY_TOKEN_FILE: ${{ runner.temp }}/claude-oidc-token
+    steps:
+      - name: Validate federation configuration
+        run: |
+          : "${ANTHROPIC_FEDERATION_RULE_ID:?Set the ANTHROPIC_FEDERATION_RULE_ID Actions variable}"
+          : "${ANTHROPIC_ORGANIZATION_ID:?Set the ANTHROPIC_ORGANIZATION_ID Actions variable}"
+          : "${ANTHROPIC_SERVICE_ACCOUNT_ID:?Set the ANTHROPIC_SERVICE_ACCOUNT_ID Actions variable}"
+
+      - name: Install Anthropic CLI
+        run: |
+          set -euo pipefail
+          version=2.14.1
+          case "$(uname -m)" in
+            x86_64) arch=amd64 ;;
+            aarch64) arch=arm64 ;;
+            *) echo "Unsupported runner architecture: $(uname -m)" >&2; exit 1 ;;
+          esac
+          archive="$RUNNER_TEMP/ant.tar.gz"
+          curl -fsSL \
+            "https://github.com/anthropics/anthropic-cli/releases/download/v${version}/ant_${version}_linux_${arch}.tar.gz" \
+            -o "$archive"
+          tar -xzf "$archive" -C "$RUNNER_TEMP" ant
+          chmod +x "$RUNNER_TEMP/ant"
+          echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
+
+      - name: Fetch GitHub OIDC token
+        run: |
+          set -euo pipefail
+          umask 077
+          curl -fsS \
+            -H "Authorization: Bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
+            "${ACTIONS_ID_TOKEN_REQUEST_URL}&audience=https%3A%2F%2Fapi.anthropic.com" \
+            | jq -er .value > "$ANTHROPIC_IDENTITY_TOKEN_FILE"
+
+      - name: Call Claude using workload identity
+        run: |
+          unset ANTHROPIC_API_KEY ANTHROPIC_AUTH_TOKEN
+          ant messages create \
+            --model claude-opus-5-5 \
+            --max-tokens 64 \
+            --message '{role: user, content: "Reply with: OIDC authentication works."}'

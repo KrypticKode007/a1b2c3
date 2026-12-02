@@ -3,12 +3,34 @@ from core.runtime import AurenRuntime
 from core.overlay_bridge import create_server
 
 
-def test_voice_intent_routing_and_estop():
+def test_voice_intent_routing_and_estop(monkeypatch, tmp_path, server_runner):
+    class FakeSpinalLink:
+        def send_cobs(self, packet):
+            pass
+
+        def trigger_estop(self):
+            pass
+
+    monkeypatch.setattr(
+        "core.voice_intent_router.DreamConsolidator.run_sleep_cycle",
+        lambda self: {"cycle": 1},
+    )
+    monkeypatch.setattr("core.episodic_logger.DB_PATH", tmp_path / "holonomic_ledger.db")
+    monkeypatch.setenv("AUREN_ENABLE_VOICE_INTENTS", "1")
+    monkeypatch.setattr("core.overlay_bridge.DualSpinalLink", FakeSpinalLink)
+    monkeypatch.setattr(
+        "core.overlay_bridge._PATROL_TRACKER.step_patrol",
+        lambda slam: {"waypoint_idx": 0, "twist": {"linear_x": 0.1, "angular_z": 0.0}},
+    )
+    monkeypatch.setattr(
+        "core.overlay_bridge._SLAM_WATCHDOG.step_dead_reckoning",
+        lambda *args: "place_test",
+    )
+    monkeypatch.setattr("core.overlay_bridge._SLAM_WATCHDOG.save_map", lambda: None)
     rt = AurenRuntime(use_live_sensors=False)
     srv = create_server(rt, host="127.0.0.1", port=0)
     port = srv.server_address[1]
-    t = threading.Thread(target=srv.serve_forever, daemon=True)
-    t.start()
+    server_runner.start(srv)
 
     def post_tick(msg: str) -> dict:
         req = urllib.request.Request(
@@ -39,15 +61,14 @@ def test_voice_intent_routing_and_estop():
         r_dream = post_tick("Dream now")
         assert r_dream["selected_action"] == "DREAM"
     finally:
-        srv.shutdown()
+        server_runner.stop(srv)
 
 
-def test_hud_2d_slam_map_canvas_and_v11_telemetry():
+def test_hud_2d_slam_map_canvas_and_v11_telemetry(server_runner):
     rt = AurenRuntime(use_live_sensors=False)
     srv = create_server(rt, host="127.0.0.1", port=0)
     port = srv.server_address[1]
-    t = threading.Thread(target=srv.serve_forever, daemon=True)
-    t.start()
+    server_runner.start(srv)
     try:
         with urllib.request.urlopen(f"http://127.0.0.1:{port}/", timeout=5) as r:
             html = r.read().decode("utf-8")
@@ -60,4 +81,4 @@ def test_hud_2d_slam_map_canvas_and_v11_telemetry():
             assert "waypoints" in d11
             assert "pose" in d11
     finally:
-        srv.shutdown()
+        server_runner.stop(srv)

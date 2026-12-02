@@ -1,83 +1,73 @@
-# Auren (Gen-1): A Embodied Cognitive Organism (v8.6.0)
+# Auren
 
-[![Release](https://shields.io)](https://github.com)
-[![CI Status](https://shields.io)](https://github.com)
-[![License](https://shields.io)](LICENSE)
+Auren is an experimental, local-first assistant and robotics software prototype. The currently supported first milestone is the **macOS workstation**: a Python assistant with SQLite-backed memory, local Ollama inference, a local web HUD, and optional document indexing.
 
-**A sovereign, self-healing, cyber-physical cognitive organism uniting a 64D multimodal latent space, live Hebbian LoRA neuroplasticity, hardware interoception, parallel multi-agent DAG planning, and 50Hz robotics control.**
+This repository does **not** implement machine consciousness or a trained multimodal foundation model. Names such as “qualia,” “neuroplasticity,” and “organism” describe experimental software models, not established cognitive or biological capabilities. Many robotics and autonomic features are prototypes; software tests do not establish physical-world safety.
 
-Created by **KrypticKode007**.
+## macOS quick start
 
----
-
-## 10-Repository Unified Organism Architecture (`core/omni_ecosystem_v8.py`)
-
-| Biological Role | Repositories | v8.0.0 Capability |
-| :--- | :--- | :--- |
-| **Conscious Core & Senses** | `a1b2c3`, `Holonomic-Sentience-Core` | 64D unified latent space (`core/latent_space.py`), Global Workspace spotlight, hardware interoception (`core/cognitive_organism.py`), and SQLite WAL ACT-R memory (`~/.auren/holonomic_ledger.db`) |
-| **Live Neuroplasticity** | `a1b2c3`, `Advanced-Ai-Model` | Real-time rank-4 LoRA fast weights (`core/online_neuroplasticity.py`) updating `~/.auren/live_weights.json` and exporting adaptive Ollama Modelfiles |
-| **Frontal Cortex (DAG)** | `Golden-Agent`, `AI-Research-Lab` | Parallel `coder`, `researcher`, and `ops` multi-agent DAG planning (`core/golden_bridge.py`) dynamically throttled by battery & CPU temperature |
-| **Spinal Cord & Actuators** | `Hidden-Robotics` | 50Hz COBS UART deadman watchdog (`core/uart_watchdog.py`), ROS 2 UDP `Twist` streams (`core/hidden_robotics_bridge.py`), >35° tilt E-Stop, and StrongBox interlocks |
-| **Immune & Cyber Shield** | `Silent-failure-hunter-`, `PatchPilot`, `Bug-away`, `-nkryptd` | Input threat sanitization, `rlimit` process-isolated JIT sandbox (`core/capability_forge.py`), and autonomous AST/traceback self-healing |
-
----
-
-## Quick Start (Android Termux + Floating Overlay)
+Requirements: macOS 13+, Python 3.10+, and [Ollama](https://ollama.com).
 
 ```bash
-git clone https://github.com && cd a1b2c3 && bash install_termux.sh
-nohup python3 -u auren_unified.py --server --no-voice --no-vision > auren_server.log 2>&1 &
+ollama pull llama3.2:1b
+ollama pull qwen2.5-coder:3b
+./setup_macos_app.sh
+./Launch_Auren.command
 ```
 
-* **HUD Server:** `http://127.0.0.1:8765`
-* **Zero-Spawn Multimodal WebSocket Bridge:** `ws://127.0.0.1:8766` (CameraX JPEG frames, 50Hz IMU, TTS, and native **E-STOP** / **FLIP** / **SNAP** overlay controls)
+The default LLM provider is Ollama on `127.0.0.1`. Setting `OPENAI_API_KEY` alone does not send prompts to a hosted service. External OpenAI-compatible providers require explicit opt-in with `LLM_PROVIDER=openai-compatible` and provider credentials/configuration. Review [SECURITY_WHITEPAPER.md](SECURITY_WHITEPAPER.md) before using sensitive data.
 
-## Bio-Inspired Cognitive & Motor Modules (v8.6.0)
-* **10-Channel Neurochemical Bath (`core/neurochemistry.py`):** Continuous metabolic waves for **Glutamate, GABA, Dopamine (TD-Learning RPE), Serotonin, Norepinephrine, Acetylcholine, Endorphins, Oxytocin, Adenosine, and Cortisol**, plus a **24-Hour Circadian Melatonin Clock**.
-* **64-Neuron Theta-Gamma Spiking Cortex (`core/spiking_cortex.py`):** Leaky Integrate-and-Fire (LIF) action potentials with 6 Hz Theta / 40 Hz Gamma Phase-Amplitude Coupling.
-* **Cerebellar Forward-Dynamics Model (`core/cerebellum.py`):** Purkinje error-driven motor gain calibration and trajectory smoothing.
-* **Mirror Neuron System (`core/mirror_system.py`):** Projects observed user speech/actions into Auren's 64D latent motor space to infer intent.
-* **Hippocampal Spatial Map (`core/hippocampus_map.py`):** Entorhinal Grid Cells and Hippocampal Place Cells for spatial room/GPS memory.
-* **3-Axis Bayesian Kalman Filter (`core/latent_space.py`):** Vestibular IMU tremor filtering mounted from `Holonomic-Sentience-Core`.
+At the `You >` prompt, try `hud`, `index-dir ./your_folder`, `recall <query>`, `self-model`, `study-self [query]`, `self-code [query]`, `inspect-self core/persistent_self_model.py`, `interaction-memory on|off|show|clear`, `self-patch list|show|test|apply`, `workspace`, `attention-bench`, `attention planner` (or `attention auto`), `remember-self name=value`, `goal <text>`, or `exit`. Auren can index text, Markdown, code, CSV, PDF, and DOCX files into local memory. Its source-study feature parses Python files without executing them and stores file hashes and top-level symbols locally; use `self-code [query]` to inspect the saved inventory and `inspect-self <repo-relative.py>` to read a bounded source excerpt. Hashes identify the inspected versions, and the inventory can become stale after source changes. Interaction tone memory is off by default on new installations; enabling it stores short local excerpts with labels based on literal text cues, not subjective feelings. `interaction-memory show` lists those entries and `interaction-memory clear` deletes them; existing dialogue episode logging continues independently. Auren's self-improvement goal is a programmed software objective, not a felt desire. When explicitly asked, it can save a text-only unified diff across any number of eligible repository files, without an arbitrary patch-size or test-count cap. `self-patch test <id>` runs the requested tests in a temporary workspace copy with an isolated home directory; test runtime and snapshot size remain bounded, and the copy is not an operating-system security sandbox. Only a separate, explicit `self-patch apply <id>` command changes the repository, and only after those tests pass. Auren cannot approve or apply changes itself, commit, or merge them. Retrieval is not a guarantee of correct answers or exact citations. If no model is available, the app reports that it is in retrieval-only mode. Persistent self-model entries remain local and can be inspected or replaced explicitly.
 
-## Autonomic v9.0 Subsystems (`core/v9_autonomic_loop.py`)
-* **Circadian Dreaming & Replay Consolidator (`core/dream_consolidator.py`):** Prunes rank-4 LoRA drift during charging/high-Adenosine sleep cycles, replays high-Dopamine/Cortisol episodes from SQLite WAL inside an `rlimit` sandbox, and exports `Modelfile.dream` to Ollama.
-* **Zero-URDF Motor Babbling (`core/motor_babbler.py`):** 5-second 50Hz COBS UART micro-pulse self-calibration measuring real-world IMU acceleration/yaw gains inside a 25° tilt safety envelope.
-* **Metabolic-Gated Self-Healing Governor (`core/metabolic_governor.py`):** Modulates synthetic Cortisol/GABA throttling from Android CPU thermals and battery vitals to gate multi-agent DAG spawns and AST-verified JIT patches.
-* **Parasitic Spatial & Mirror SLAM (`core/parasitic_slam.py`):** Fuses dead-reckoning pose with CameraX visual hashes into Hippocampal Place Cells and projects user speech/motion into 64D mirror-neuron intent vectors.
+## What is implemented
 
-## Verified On-Device Benchmarks (`v9.3.0` — Android Termux)
+* **Local assistant path:** [auren_unified.py](auren_unified.py) connects to local Ollama, routes prompts between configured local models, retrieves local memories, and exposes a command interface.
+* **Memory and documents:** SQLite-backed memory and basic chunking/parsing in [core/](core) and [core/document_parser.py](core/document_parser.py).
+* **Persistent self-model:** Provenance-bearing local facts, active goals, and summarized dialogue episodes are stored in `~/.auren/persistent_self_model.db`. This is software state: it does not establish consciousness or subjective experience.
+* **Source study and reviewed changes:** At startup, Auren parses its checked-out Python files and stores a local inventory with SHA-256 fingerprints, imports, and top-level symbols. `study-self [query]` refreshes and displays the inventory; `self-code [query]` searches the latest saved study; `inspect-self <path>` reads up to 12,000 characters from a repository-contained Python file and compares its current hash with the saved study. For requested code improvements, Auren can save text-only diffs of any size and number of eligible repository files, with test paths for review. `self-patch test <id>` runs those tests against a temporary copy; test runtime and copied-workspace size have operational limits. `self-patch apply <id>` is a separate, human-issued action that only works after tests pass. It never applies a proposal automatically, commits, or merges. The test copy is workspace isolation, not a security sandbox. This workflow is not evidence of independent agency or subjective experience.
+* **Interaction tone memory:** Optional and disabled by default. `interaction-memory on` stores short excerpts and deterministic text-cue labels from later assistant turns in local SQLite; `off`, `show`, and `clear` manage it. Labels are classifications of visible text, not feelings, emotion diagnosis, or subjective experiences. This toggle controls the extra tone-tagged records; existing dialogue episode logging is unchanged. Enable/manage it in the CLI before using the web HUD; the HUD has no authentication and cannot safely expose memory controls.
+* **Global workspace prototype:** Registered dialogue, memory, self-model, planning, perception, safety, prediction, conflict, and surprise signals compete for attention. Each signal records an adapter-assigned source reference, evidence status, trace ID, timestamp, and producer-estimated confidence; unregistered producers are marked unknown and cannot win. Safety overrides and explicit attention priorities outrank salience. Competition is event-driven per workspace cycle, not an unbounded background actuator loop, and evidence-bearing payloads are traceable when available. `attention-bench` compares routing enabled, disabled, and redirected in offline synthetic cases. These are architectural metrics, not evidence of consciousness or real-world decision safety.
+* **HUD:** FastAPI-based local interface in [web_hud.py](web_hud.py).
+* **Experimental robotics:** Packet encoding, watchdogs, odometry parsing, and HTTP/UDP bridges exist in [core/](core), with ESP32 firmware in [firmware/](firmware). Test fixtures and loopback tests are not physical hardware validation.
 
-| Subsystem | Measured Metric | Result |
-| :--- | :--- | :--- |
-| **Metabolic Governor (`/v9`)** | CPU Thermal & Mode Check | `HOMEOSTATIC_OPTIMAL` (`38.9°C`) |
-| **50Hz Motor Babbling (`/v9/babble`)** | Full COBS `<BBff` Calibration | `calibrated` (`3312.72 ms`) |
-| **Optical-Looming Reflex (`/tick`)** | Visual Collision Cutoff | `triggered=True` (`delta=1.0`) |
-| **Circadian Dream Cycle (`/v9/dream`)** | Sandboxed SQLite Replay + Ollama Export | `cycle #18` (`1741.56 ms`) |
+## Development
 
-## Swarm Mesh & Curiosity Exploration (`v10.0.0` — `core/v10_swarm_curiosity.py`)
-* **Multi-Organism Place-Cell Fusion (`/v10/swarm`):** Exchanges Hippocampal Place Cell visual signatures and poses across peer Auren nodes so newly booted organisms inherit spatial maps instantly.
-* **Intrinsic Curiosity Frontier Planner (`/v10`):** Computes novelty gradients across adjacent Entorhinal grid cells and outputs safe `Twist` exploration vectors when idle.
+```bash
+python3 -m venv .venv
+.venv/bin/python -m pip install -r requirements-dev.txt
+.venv/bin/python -m pytest -q
+```
 
-### v10.1.0 Upgrades
-* **UDP Broadcast Auto-Discovery (`UDP 8767`):** Background `SO_BROADCAST` mesh automatically discovers peer Auren phones on Wi-Fi and fuses Hippocampal Place Cell maps.
-* **HUD Explore Button (`POST /v10/explore`):** Dispatches curiosity frontier `Twist` exploration bursts over 50Hz COBS while honoring E-Stop interlocks.
+The main HUD has a browser microphone button (browser speech-recognition support varies; grant microphone permission and use localhost or HTTPS). CLI microphone and wake-word modes require `SpeechRecognition`, `PyAudio`, and `openai-whisper`; hands-free VAD also requires `sounddevice`. These packages are optional and are not included in the minimal setup. Install them with `.venv/bin/python -m pip install SpeechRecognition PyAudio openai-whisper sounddevice` after installing the OS PortAudio development package required by PyAudio. Local Whisper may download model weights on first use.
 
-## Autonomous Patrol & Visual Target Tracking (`v11.0.0` — `core/v11_patrol_tracker.py`)
-* **Multi-Waypoint SLAM Patrol (`POST /v11/patrol`):** Closed-loop waypoint navigation using Hippocampal/Entorhinal dead-reckoning pose with automatic lap tracking and 50Hz COBS dispatch.
-* **CameraX Visual Target Tracker (`POST /v11/track`):** Steers differential-drive actuators toward visual targets using frame-sector energy or centroid coordinates inside the optical-looming E-Stop envelope.
-* **One-Command ESP32 Flasher (`scripts/flash_esp32.sh`):** Compiles and uploads `firmware/auren_uart_receiver.ino` to ESP32-WROOM-32 + TB6612FNG hardware.
+Voice embodiment commands are recognized by the HUD, CLI `listen`/`wake-word`/`hands-free` inputs, and native STT. Emergency stop remains available; other embodiment actions (including clearing the stop and movement commands) are disabled by default. To explicitly enable them for a private, trusted setup, set `AUREN_ENABLE_VOICE_INTENTS=1` before launching Auren. The HUD has no authentication; never enable actuation on a publicly reachable server. Do not rely on software E-Stop logic as the sole safety mechanism for a physical robot.
 
-* **Hands-Free Autopilot Loop (`POST /v11/autopilot`):** Continuously chains SLAM Patrol, Thermal Gating, E-Stop Interlocks, and Charging Dream Consolidation.
+## Linux / Codespaces server mode (experimental)
 
-## Voice Embodiment Router & Live CameraX Stream (`v12.0.0` — `core/voice_intent_router.py`)
-* **Natural-Language Voice Command Routing (`POST /tick`):** Intercepts spoken or typed commands (*"start patrol"*, *"follow me"*, *"explore room"*, *"dream now"*, *"engage autopilot"*, *"emergency stop"*) for low-latency actuator execution without waiting on LLM generation.
-* **Continuous Live CameraX Vision Loop (`HUD Live Cam`):** Streams periodic environment camera frames into `POST /v11/track` and the optical-looming E-Stop reflex.
+The macOS app bundle is not available on Linux. For a local Linux HUD, install [Ollama for Linux](https://ollama.com/download/linux), then pull the models used for chat and semantic retrieval:
 
-### v12.1.0 Upgrades
-* **2D Live Spatial Map Canvas (`HUD_HTML` `#slamMap`):** Real-time HTML5 radar canvas plotting visited Hippocampal Place Cells, numbered Patrol Waypoints, and live `(x, y, yaw)` heading.
-* **Interactive ESP32 Bench Test Wizard (`scripts/bench_test_esp32.sh`):** Detects USB-OTG or Wi-Fi SoftAP (`192.168.4.1:8888`), flashes firmware, and verifies 50Hz COBS drive + `STBY` E-Stop cutoff.
+```bash
+ollama pull llama3.2:3b
+ollama pull qwen2.5-coder:3b
+ollama pull nomic-embed-text
+```
 
-## Closed-Loop Wheel Encoder Odometry (`v13.0.0` — `core/v13_odometry.py`)
-* **Bidirectional 20Hz ESP32 Telemetry (`0xAB` `<BBffH` COBS):** Streams real wheel-encoder linear and angular velocity from `GPIO 34`/`35` over USB Serial and `UDP 8889` into the 2D Hippocampal Place-Cell SLAM map.
-* **Live Odometry Mode Reporting (`GET /v11` & `POST /v13/odometry`):** Automatically switches `odometry_source` between `CLOSED_LOOP_ENCODER` and `OPEN_LOOP_DEAD_RECKONING`.
+In one terminal, start Ollama in local-only mode with bounded model residency:
+
+```bash
+OLLAMA_HOST=127.0.0.1:11434 OLLAMA_NO_CLOUD=1 OLLAMA_MAX_LOADED_MODELS=2 OLLAMA_NUM_PARALLEL=1 OLLAMA_KEEP_ALIVE=2m ollama serve
+```
+
+In another terminal, from the repository root:
+
+```bash
+python3 -m venv .venv
+.venv/bin/python -m pip install -r requirements.txt
+FAST_MODEL=llama3.2:3b LLM_MODEL=llama3.2:3b .venv/bin/python -u auren_unified.py --server --no-voice --no-vision
+```
+
+Open `http://127.0.0.1:8765/`. In Codespaces, forward port 8765 privately. The HUD has no authentication and the server binds to all interfaces; do not expose it on a public network. The 1B `llama3.2:1b` model is a lower-memory alternative. On CPU-only hosts, larger models can be slow.
+
+## Scope and status
+
+The initial goal is to make the workstation assistant, memory, and document workflow dependable and verifiable. Android overlay behavior, multi-device mesh, autonomous patrol, self-modifying tools, and advanced robotics claims remain experimental until separately tested on their intended devices.

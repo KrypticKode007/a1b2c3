@@ -13,6 +13,7 @@ class AurenV6Runtime:
     OmniEcosystemV8 (64D Latent Space, Live Hebbian LoRA, Golden-Agent, Hidden-Robotics)."""
 
     def __init__(self, uart_port: str = "/dev/ttyUSB0", ws_port: int = 8766):
+        self.auren_system = None
         self.memory = HolonomicSQLiteMemory()
         self.watchdog = RoboticsWatchdog(port=uart_port)
         self.overlay = NativeOverlayBridge(
@@ -40,12 +41,17 @@ class AurenV6Runtime:
             eco.latent.fuse_modalities(imu_xyz=(ax, ay, az))
 
     def _handle_live_stt(self, transcript: str) -> None:
+        if self.auren_system is not None:
+            threading.Thread(
+                target=lambda: self.auren_system._reply(self.auren_system.process_input(transcript)),
+                daemon=True,
+                name="AurenVoiceIntent",
+            ).start()
+            return
         eco = self._get_ecosystem()
         if eco is not None:
             threading.Thread(
-                target=lambda: asyncio.run(
-                    eco.unified_tick(signal_text=transcript, reward=0.75, speak_result=True)
-                ),
+                target=lambda: asyncio.run(eco.unified_tick(signal_text=transcript, reward=0.75, speak_result=True)),
                 daemon=True,
                 name="AurenV8CognitiveTick",
             ).start()

@@ -53,6 +53,10 @@ class ClosedLoopOdometryEngine:
         self.last_rx_ts = 0.0
         self.serial_port: str | None = None
         self._running = False
+        self._stop_event = threading.Event()
+        self._udp_socket: socket.socket | None = None
+        self._udp_thread: threading.Thread | None = None
+        self._serial_thread: threading.Thread | None = None
 
     def mode_label(self) -> str:
         return "CLOSED_LOOP_ENCODER" if (time.time() - self.last_rx_ts) < 3.0 else "OPEN_LOOP_DEAD_RECKONING"
@@ -69,46 +73,69 @@ class ClosedLoopOdometryEngine:
             slam.save_map()
         return {"active_cell": cell, "pose": slam.pose, "telemetry": parsed}
 
-    def start_udp_listener(self, slam: ParasiticSpatialMirror, port: int = ODOM_UDP_PORT) -> None:
+    def start_udp_listener(
+        self,
+        slam: ParasiticSpatialMirror,
+        port: int = ODOM_UDP_PORT,
+        host: str = "0.0.0.0",
+    ) -> int:
         if self._running:
-            return
+            if self._udp_socket is None:
+                raise RuntimeError("Odometry listener is running without a UDP socket.")
+            return self._udp_socket.getsockname()[1]
+
+        sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        sock.settimeout(0.1)
+        try:
+            sock.bind((host, port))
+        except OSError:
+            sock.close()
+            raise
+
+        self._udp_socket = sock
+        bound_port = sock.getsockname()[1]
+        self._stop_event.clear()
         self._running = True
 
         def _udp_rx():
-            sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-            sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
             try:
-                sock.bind(("0.0.0.0", port))
-            except Exception:
-                return
-            last_t = time.monotonic()
-            while self._running:
-                try:
-                    data, _ = sock.recvfrom(128)
+                last_t = time.monotonic()
+                while not self._stop_event.is_set():
+                    try:
+                        data, _ = sock.recvfrom(128)
+                    except socket.timeout:
+                        continue
+                    except OSError:
+                        if self._stop_event.is_set():
+                            break
+                        raise
                     now = time.monotonic()
                     dt = max(0.01, min(0.25, now - last_t))
                     last_t = now
                     self.ingest_packet(data, slam, dt)
-                except Exception:
-                    time.sleep(0.05)
+            finally:
+                sock.close()
+                if self._udp_socket is sock:
+                    self._udp_socket = None
 
         def _serial_rx():
             try:
                 import serial
             except ImportError:
                 return
-            while self._running:
+            while not self._stop_event.is_set():
                 ports = sorted(glob.glob("/dev/ttyACM*") + glob.glob("/dev/ttyUSB*"))
                 if not ports:
                     self.serial_port = None
-                    time.sleep(2.0)
+                    self._stop_event.wait(2.0)
                     continue
                 self.serial_port = ports[0]
                 try:
                     with serial.Serial(self.serial_port, BAUD, timeout=0.05) as ser:
                         buf = bytearray()
                         last_t = time.monotonic()
-                        while self._running:
+                        while not self._stop_event.is_set():
                             chunk = ser.read(64)
                             if not chunk:
                                 continue
@@ -126,7 +153,25 @@ class ClosedLoopOdometryEngine:
                                     buf.clear()
                 except Exception:
                     self.serial_port = None
-                    time.sleep(1.5)
+                    self._stop_event.wait(1.5)
 
-        threading.Thread(target=_udp_rx, name="auren-v13-odom-udp", daemon=True).start()
-        threading.Thread(target=_serial_rx, name="auren-v13-odom-ser", daemon=True).start()
+        self._udp_thread = threading.Thread(target=_udp_rx, name="auren-v13-odom-udp", daemon=True)
+        self._serial_thread = threading.Thread(target=_serial_rx, name="auren-v13-odom-ser", daemon=True)
+        self._udp_thread.start()
+        self._serial_thread.start()
+        return bound_port
+
+    def stop(self, timeout: float = 3.0) -> None:
+        self._running = False
+        self._stop_event.set()
+        if self._udp_socket is not None:
+            self._udp_socket.close()
+        threads = (self._udp_thread, self._serial_thread)
+        for thread in threads:
+            if thread is not None:
+                thread.join(timeout=max(0.0, timeout))
+        alive = [thread.name for thread in threads if thread is not None and thread.is_alive()]
+        if alive:
+            raise TimeoutError(f"Odometry listener threads did not stop: {', '.join(alive)}")
+        self._udp_thread = None
+        self._serial_thread = None

@@ -35,7 +35,6 @@ def test_live_online_neuroplasticity(tmp_path):
 def test_omni_ecosystem_v8_tick(tmp_path):
     eco = OmniEcosystemV8()
     eco.plasticity.weights_path = tmp_path / "w.json"
-    eco.triad.bridge.runtime.memory.db_path = tmp_path / "v8.db"
     eco.triad.bridge.orchestrator = None  # Offline deterministic unit test
 
     out = asyncio.run(

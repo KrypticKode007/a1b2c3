@@ -4,9 +4,10 @@ from core.runtime import AurenRuntime
 from core.termux_sensor_bridge import read_device_tilt
 
 
-def test_termux_sensor_bridge_safe_fallback():
+def test_termux_sensor_bridge_safe_fallback(monkeypatch):
+    monkeypatch.setattr("core.termux_sensor_bridge.shutil.which", lambda _: None)
     tilt = read_device_tilt()
-    assert "roll_deg" in tilt and "pitch_deg" in tilt
+    assert tilt == {"roll_deg": 0.0, "pitch_deg": 0.0, "sensor_live": 0.0}
 
 
 def test_ollama_forge_mocked_generation(tmp_path: pathlib.Path, monkeypatch):
@@ -32,7 +33,7 @@ def test_runtime_live_tilt_triggers_estop(tmp_path: pathlib.Path, monkeypatch):
     assert res["actuator_command"] == [0.0, 0.0]
 
 
-def test_overlay_bridge_endpoints(tmp_path, monkeypatch):
+def test_overlay_bridge_endpoints(tmp_path, monkeypatch, server_runner):
     import json, threading, urllib.request
     from core.overlay_bridge import create_server
 
@@ -42,8 +43,7 @@ def test_overlay_bridge_endpoints(tmp_path, monkeypatch):
     rt = AurenRuntime(enable_voice=False, enable_vision=False, use_live_sensors=False)
     srv = create_server(rt, host="127.0.0.1", port=0)
     port = srv.server_address[1]
-    t = threading.Thread(target=srv.serve_forever, daemon=True)
-    t.start()
+    server_runner.start(srv)
 
     try:
         with urllib.request.urlopen(f"http://127.0.0.1:{port}/status", timeout=2) as r:
@@ -59,4 +59,4 @@ def test_overlay_bridge_endpoints(tmp_path, monkeypatch):
             out = json.loads(r.read().decode())
             assert out["health_ok"] is True
     finally:
-        srv.shutdown()
+        server_runner.stop(srv)
