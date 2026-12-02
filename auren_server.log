@@ -1,3 +1,28 @@
-nohup: ignoring input
+[UART Watchdog] Dry-run mode ([Errno 2] could not open port /dev/ttyUSB0: [Errno 2] No such file or directory: '/dev/ttyUSB0')
+[AUREN-V9] {"autonomic_mode": "SURVIVAL_REFLEX", "adenosine": 0.12, "cortisol": 1.0, "max_dag_agents": 0}
+[UART Watchdog] Dry-run mode ([Errno 2] could not open port /dev/ttyUSB0: [Errno 2] No such file or directory: '/dev/ttyUSB0')
 Auren Living Avatar Server (stdlib mode) running on http://127.0.0
-::1 - - [28/Nov/2026 04:51:41] "POST /api/action HTTP/1.1" 200 -
+Traceback (most recent call last):
+  File "/data/data/com.termux/files/home/a1b2c3/auren_unified.py", line 481, in <module>
+    import uvicorn
+ModuleNotFoundError: No module named 'uvicorn'
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "/data/data/com.termux/files/home/a1b2c3/auren_unified.py", line 571, in <module>
+    DualStackServer(("::", 8765), FallbackHandler).serve_forever()
+    ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/data/data/com.termux/files/usr/lib/python3.13/socketserver.py", line 457, in __init__
+    self.server_bind()
+    ~~~~~~~~~~~~~~~~^^
+  File "/data/data/com.termux/files/home/a1b2c3/auren_unified.py", line 570, in server_bind
+    super().server_bind()
+    ~~~~~~~~~~~~~~~~~~~^^
+  File "/data/data/com.termux/files/usr/lib/python3.13/http/server.py", line 140, in server_bind
+    socketserver.TCPServer.server_bind(self)
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^
+  File "/data/data/com.termux/files/usr/lib/python3.13/socketserver.py", line 478, in server_bind
+    self.socket.bind(self.server_address)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^
+OSError: [Errno 98] Address already in use
