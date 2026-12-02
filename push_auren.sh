@@ -17,9 +17,22 @@ fi
 BRANCH=$(git rev-parse --abbrev-ref HEAD)
 MSG="${1:-"Update Auren unified formula & runtime ($(date +'%Y-%m-%d %H:%M'))"}"
 
-echo "3. Committing & pushing to GitHub ($BRANCH)..."
+echo "3. Owner approval is required before commit or push."
+if [[ ! -t 0 || ! -r /dev/tty ]]; then
+    echo "BLOCKED: Commit and push require an interactive owner terminal."
+    exit 3
+fi
+
 git add -A
+git diff --cached --quiet && {
+    echo "No staged changes. Nothing to commit."
+    exit 0
+}
+
+# The pre-commit hook prompts for the staged diff fingerprint.
 git commit -m "$MSG"
 git pull --rebase origin "$BRANCH" || true
+
+# The pre-push hook prompts for the exact remote and commit hash.
 git push -u origin "$BRANCH"
 echo "Done! Pushed to GitHub."

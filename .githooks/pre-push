@@ -1,0 +1,51 @@
+#!/usr/bin/env bash
+
+set -euo pipefail
+
+remote_name="${1:-}"
+remote_url="${2:-}"
+
+commits=""
+while read -r local_sha remote_sha; do
+  if [[ "$local_sha" == "0000000000000000000000000000000000000000" ]]; then
+    continue
+  fi
+  range_commits=""
+  if [[ "$remote_sha" != "0000000000000000000000000000000000000000" ]]; then
+    range_commits="$(git rev-list "$remote_sha..$local_sha" 2>/dev/null || true)"
+  fi
+  if [[ -z "$range_commits" ]]; then
+    range_commits="$local_sha"
+  fi
+  commits="${commits}${range_commits}"$'\n'
+done
+commits="$(printf '%s' "$commits" | sed '/^$/d' | sort -u)"
+if [[ -z "$commits" ]]; then
+  echo "BLOCKED: No commits selected for push." >&2
+  exit 1
+fi
+
+if [[ ! -r /dev/tty || ! -t 0 ]]; then
+  echo "BLOCKED: Git push requires interactive approval from the repository owner." >&2
+  exit 1
+fi
+
+push_fingerprint="$(
+  printf 'remote=%s\nurl=%s\ncommits=%s\n' "$remote_name" "$remote_url" "$commits" |
+    sha256sum |
+    awk '{print $1}'
+)"
+
+printf '\nAPPROVAL REQUIRED: push commits\n' >/dev/tty
+printf 'Remote: %s (%s)\n' "$remote_name" "$remote_url" >/dev/tty
+printf 'Push SHA-256: %s\n' "$push_fingerprint" >/dev/tty
+printf 'Commits:\n%s\n' "$commits" >/dev/tty
+printf 'Type exactly APPROVE PUSH to continue: ' >/dev/tty
+read -r answer </dev/tty
+
+if [[ "$answer" != "APPROVE PUSH" ]]; then
+  echo "BLOCKED: Push was not approved." >&2
+  exit 1
+fi
+
+printf 'Approved push SHA-256: %s\n' "$push_fingerprint"

@@ -1,0 +1,21 @@
+#!/usr/bin/env bash
+
+set -euo pipefail
+
+if [[ ! -r /dev/tty || ! -t 0 ]]; then
+  echo "BLOCKED: Git commits require interactive approval from the repository owner." >&2
+  exit 1
+fi
+
+fingerprint="$(git diff --cached --binary | sha256sum | awk '{print $1}')"
+printf '\nAPPROVAL REQUIRED: commit staged changes\n' >/dev/tty
+printf 'Staged diff SHA-256: %s\n' "$fingerprint" >/dev/tty
+printf 'Type exactly APPROVE COMMIT to continue: ' >/dev/tty
+read -r answer </dev/tty
+
+if [[ "$answer" != "APPROVE COMMIT" ]]; then
+  echo "BLOCKED: Commit was not approved." >&2
+  exit 1
+fi
+
+printf 'Approved commit diff SHA-256: %s\n' "$fingerprint"
