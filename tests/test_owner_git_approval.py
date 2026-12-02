@@ -30,6 +30,9 @@ def test_push_hook_requires_exact_live_approval_phrase():
     hook = (ROOT / ".githooks" / "pre-push").read_text(encoding="utf-8")
     assert 'read -r answer </dev/tty' in hook
     assert 'answer" != "APPROVE PUSH"' in hook
+    assert "while read -r local_ref local_sha remote_ref remote_sha" in hook
+    assert "Ref updates:" in hook
+    assert "updates=%s" in hook
     assert "remote_name" in hook
     assert "push_fingerprint" in hook
     assert "[[ ! -r /dev/tty ]]" in hook

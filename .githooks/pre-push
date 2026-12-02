@@ -5,23 +5,38 @@ set -euo pipefail
 remote_name="${1:-}"
 remote_url="${2:-}"
 
+sha256() {
+  if command -v sha256sum >/dev/null 2>&1; then
+    sha256sum | awk '{print $1}'
+  elif command -v shasum >/dev/null 2>&1; then
+    shasum -a 256 | awk '{print $1}'
+  else
+    echo "BLOCKED: A SHA-256 utility is required for push approval." >&2
+    return 1
+  fi
+}
+
+zero_sha="0000000000000000000000000000000000000000"
+ref_updates=""
 commits=""
-while read -r local_sha remote_sha; do
-  if [[ "$local_sha" == "0000000000000000000000000000000000000000" ]]; then
+while read -r local_ref local_sha remote_ref remote_sha; do
+  [[ -n "$local_ref" ]] || continue
+  ref_updates+="${local_ref} ${local_sha} ${remote_ref} ${remote_sha}"$'\n'
+  if [[ "$local_sha" == "$zero_sha" ]]; then
     continue
   fi
-  range_commits=""
-  if [[ "$remote_sha" != "0000000000000000000000000000000000000000" ]]; then
-    range_commits="$(git rev-list "$remote_sha..$local_sha" 2>/dev/null || true)"
+
+  if [[ "$remote_sha" == "$zero_sha" ]]; then
+    range_commits="$(git rev-list "$local_sha")"
+  else
+    range_commits="$(git rev-list "$remote_sha..$local_sha")"
   fi
-  if [[ -z "$range_commits" ]]; then
-    range_commits="$local_sha"
-  fi
-  commits="${commits}${range_commits}"$'\n'
+  commits+="${range_commits}"$'\n'
 done
+ref_updates="$(printf '%s' "$ref_updates" | sed '/^$/d')"
 commits="$(printf '%s' "$commits" | sed '/^$/d' | sort -u)"
-if [[ -z "$commits" ]]; then
-  echo "BLOCKED: No commits selected for push." >&2
+if [[ -z "$ref_updates" ]]; then
+  echo "BLOCKED: No ref updates were provided for push approval." >&2
   exit 1
 fi
 
@@ -31,15 +46,15 @@ if [[ ! -r /dev/tty ]]; then
 fi
 
 push_fingerprint="$(
-  printf 'remote=%s\nurl=%s\ncommits=%s\n' "$remote_name" "$remote_url" "$commits" |
-    sha256sum |
-    awk '{print $1}'
+  printf 'remote=%s\nurl=%s\nupdates=%s\ncommits=%s\n' "$remote_name" "$remote_url" "$ref_updates" "$commits" |
+    sha256
 )"
 
 printf '\nAPPROVAL REQUIRED: push commits\n' >/dev/tty
 printf 'Remote: %s (%s)\n' "$remote_name" "$remote_url" >/dev/tty
 printf 'Push SHA-256: %s\n' "$push_fingerprint" >/dev/tty
-printf 'Commits:\n%s\n' "$commits" >/dev/tty
+printf 'Ref updates:\n%s\n' "$ref_updates" >/dev/tty
+printf 'Commits:\n%s\n' "${commits:-"(none)"}" >/dev/tty
 printf 'Type exactly APPROVE PUSH to continue: ' >/dev/tty
 read -r answer </dev/tty
 

@@ -5,6 +5,7 @@ import re
 import shutil
 import subprocess
 import sys
+import sysconfig
 import tempfile
 import time
 import uuid
@@ -27,6 +28,7 @@ _EXCLUDED_DIRS = {
 _EXCLUDED_SUFFIXES = {".db", ".sqlite", ".sqlite3", ".pem", ".key", ".p12", ".pfx"}
 _MAX_SNAPSHOT_BYTES = 512 * 1024 * 1024
 _TEST_TIMEOUT_SECONDS = 300
+_TEST_MAX_FILE_BYTES = 64 * 1024 * 1024
 
 
 class SelfPatchReview:
@@ -118,36 +120,38 @@ class SelfPatchReview:
 
         home = run_workspace / "home"
         home.mkdir(mode=0o700)
-        env = {
-            "HOME": str(home),
-            "PATH": os.environ.get("PATH", ""),
-            "PYTHONDONTWRITEBYTECODE": "1",
-            "PYTEST_DISABLE_PLUGIN_AUTOLOAD": "1",
-            "CI": "1",
-        }
-        for key in ("SYSTEMROOT", "WINDIR", "TMP", "TEMP"):
-            if key in os.environ:
-                env[key] = os.environ[key]
+        command = self._sandbox_command(worktree, home, proposal["tests"])
+        env = {"HOME": str(home), "PATH": "/usr/bin:/bin", "TMPDIR": str(home)}
+        stdout_path = home / "test-stdout.log"
+        stderr_path = home / "test-stderr.log"
 
+        timed_out = False
         try:
-            result = subprocess.run(
-                [sys.executable, "-m", "pytest", "-q", *proposal["tests"]],
-                cwd=worktree,
-                env=env,
-                capture_output=True,
-                text=True,
-                timeout=_TEST_TIMEOUT_SECONDS,
-                check=False,
-            )
+            with stdout_path.open("wb") as stdout_file, stderr_path.open("wb") as stderr_file:
+                result = subprocess.run(
+                    command,
+                    env=env,
+                    stdout=stdout_file,
+                    stderr=stderr_file,
+                    timeout=_TEST_TIMEOUT_SECONDS,
+                    check=False,
+                )
             passed = result.returncode == 0
-            output = (result.stdout + result.stderr).strip()[-8000:]
             returncode = result.returncode
-        except subprocess.TimeoutExpired as exc:
+        except subprocess.TimeoutExpired:
             passed = False
             returncode = -1
-            output = "Tests timed out after 300 seconds."
-            if exc.stdout or exc.stderr:
-                output += "\n" + str(exc.stdout or "")[-3000:] + str(exc.stderr or "")[-3000:]
+            timed_out = True
+        output_parts = []
+        for log_path in (stdout_path, stderr_path):
+            if log_path.is_file():
+                with log_path.open("rb") as log_file:
+                    log_file.seek(0, os.SEEK_END)
+                    log_file.seek(max(0, log_file.tell() - 8000))
+                    output_parts.append(log_file.read().decode("utf-8", errors="replace"))
+        output = "\n".join(output_parts).strip()[-8000:]
+        if timed_out:
+            output = "Tests timed out after 300 seconds.\n" + output
 
         proposal["status"] = "tested" if passed else "failed"
         proposal["test_result"] = {
@@ -158,13 +162,116 @@ class SelfPatchReview:
             "workspace_path": str(run_workspace),
             "output": output,
             "isolation_note": (
-                "Tests ran against a retained workspace copy with a temporary HOME and without inherited "
-                "credentials. The workspace remains until manually deleted. This is workspace isolation, "
-                "not an operating-system security sandbox."
+                "Tests ran with bubblewrap on Linux: network namespaces are isolated, host paths are read-only "
+                "or unmounted, and only the retained workspace, private HOME, and temporary directory are "
+                "writable. Resource limits apply. The workspace remains until manually deleted. This does not "
+                "protect against kernel vulnerabilities."
             ),
         }
         self._save(proposal)
         return self._summary(proposal)
+
+    @staticmethod
+    def _sandbox_command(worktree: Path, home: Path, tests: List[str]) -> List[str]:
+        if sys.platform != "linux":
+            raise RuntimeError("Self-patch tests require Linux with bubblewrap; no unsandboxed fallback is available.")
+
+        bwrap = shutil.which("bwrap")
+        prlimit = shutil.which("prlimit")
+        if not bwrap or not prlimit:
+            raise RuntimeError("Self-patch tests require both bubblewrap and prlimit; no unsandboxed fallback is available.")
+
+        runtime = Path(sys.executable).resolve(strict=True)
+        base_prefix = Path(sys.base_prefix).resolve(strict=True)
+        try:
+            runtime.relative_to(base_prefix)
+        except ValueError as exc:
+            raise RuntimeError("The Python interpreter must reside within its base prefix for sandboxing.") from exc
+        if not base_prefix.is_relative_to("/usr"):
+            raise RuntimeError("Sandboxed tests require a Python base prefix under /usr.")
+
+        site_paths = []
+        for key in ("purelib", "platlib"):
+            configured_path = sysconfig.get_path(key)
+            if configured_path:
+                site_path = Path(configured_path).resolve()
+                if site_path.is_dir() and site_path not in site_paths:
+                    site_paths.append(site_path)
+
+        args = [
+            prlimit,
+            f"--cpu={_TEST_TIMEOUT_SECONDS}",
+            "--as=8589934592",
+            "--nofile=256",
+            f"--fsize={_TEST_MAX_FILE_BYTES}",
+            "--core=0",
+            "--",
+            bwrap,
+            "--unshare-all",
+            "--die-with-parent",
+            "--new-session",
+            "--ro-bind", "/usr", "/usr",
+            "--ro-bind", "/bin", "/bin",
+        ]
+        if Path("/lib").exists():
+            args.extend(["--ro-bind", "/lib", "/lib"])
+        if Path("/lib64").exists():
+            args.extend(["--ro-bind", "/lib64", "/lib64"])
+
+        args.extend([
+            "--dev", "/dev",
+            "--proc", "/proc",
+            "--tmpfs", "/tmp",
+            "--dir", "/etc",
+        ])
+        ld_cache = Path("/etc/ld.so.cache")
+        if ld_cache.is_file():
+            args.extend(["--ro-bind", str(ld_cache), str(ld_cache)])
+
+        args.extend([
+            "--dir", "/home",
+            "--dir", "/home/auren",
+            "--bind", str(home), "/home/auren",
+            "--dir", "/workspace",
+            "--bind", str(worktree), "/workspace",
+            "--dir", "/venv",
+        ])
+
+        python_paths = []
+        for index, site_path in enumerate(site_paths):
+            if site_path.is_relative_to("/usr") or site_path.is_relative_to(base_prefix):
+                python_paths.append(str(site_path))
+            else:
+                target = f"/venv/site{index}"
+                args.extend(["--ro-bind", str(site_path), target])
+                python_paths.append(target)
+
+        sandbox_env = {
+            "HOME": "/home/auren",
+            "PATH": "/usr/local/bin:/usr/bin:/bin",
+            "TMPDIR": "/tmp",
+            "PYTHONPATH": os.pathsep.join(python_paths),
+            "PYTHONNOUSERSITE": "1",
+            "PYTHONDONTWRITEBYTECODE": "1",
+            "PYTEST_DISABLE_PLUGIN_AUTOLOAD": "1",
+            "CI": "1",
+        }
+        args.extend(["--chdir", "/workspace", "--clearenv"])
+        for key, value in sandbox_env.items():
+            args.extend(["--setenv", key, value])
+        args.extend([
+            "--",
+            prlimit,
+            "--nproc=64",
+            "--",
+            str(runtime),
+            "-S",
+            "-m",
+            "pytest",
+            "-q",
+            *tests,
+        ])
+        return args
 
     def apply(self, proposal_id: str) -> Dict[str, Any]:
         proposal = self._load(proposal_id)

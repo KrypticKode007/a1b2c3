@@ -1,11 +1,44 @@
 import os
+import shutil
 import stat
 import subprocess
+import sys
 from pathlib import Path
 
 import pytest
 
 from core.self_patch_review import SelfPatchReview
+
+
+def _linux_sandbox_available():
+    if sys.platform != "linux" or not shutil.which("prlimit"):
+        return False
+    bwrap = shutil.which("bwrap")
+    true = shutil.which("true")
+    if not bwrap or not true:
+        return False
+    command = [
+        bwrap,
+        "--unshare-all",
+        "--die-with-parent",
+        "--ro-bind", "/usr", "/usr",
+        "--ro-bind", "/bin", "/bin",
+    ]
+    for path in ("/lib", "/lib64"):
+        if Path(path).exists():
+            command.extend(["--ro-bind", path, path])
+    command.extend(["--proc", "/proc", "--dev", "/dev", "--tmpfs", "/tmp", "--", true])
+    try:
+        return subprocess.run(command, capture_output=True, timeout=5, check=False).returncode == 0
+    except (OSError, subprocess.TimeoutExpired):
+        return False
+
+
+LINUX_SANDBOX_AVAILABLE = _linux_sandbox_available()
+requires_linux_sandbox = pytest.mark.skipif(
+    not LINUX_SANDBOX_AVAILABLE,
+    reason="tests require Linux bubblewrap and prlimit",
+)
 
 
 def _repository(tmp_path):
@@ -48,6 +81,7 @@ def _patch():
     )
 
 
+@requires_linux_sandbox
 def test_candidate_patch_requires_explicit_apply_after_isolated_tests(tmp_path):
     root = _repository(tmp_path)
     review = SelfPatchReview(root, tmp_path / "reviews")
@@ -61,7 +95,8 @@ def test_candidate_patch_requires_explicit_apply_after_isolated_tests(tmp_path):
 
     assert tested["status"] == "tested"
     assert tested["test_result"]["passed"] is True
-    assert "not an operating-system security sandbox" in tested["test_result"]["isolation_note"]
+    assert "bubblewrap" in tested["test_result"]["isolation_note"]
+    assert "network namespaces are isolated" in tested["test_result"]["isolation_note"]
     workspace = Path(tested["workspace_path"])
     assert workspace.is_dir()
     assert workspace == Path(tested["test_result"]["workspace_path"])
@@ -92,6 +127,7 @@ def test_review_directory_must_be_outside_repository(tmp_path):
         SelfPatchReview(root, root / "reviews")
 
 
+@requires_linux_sandbox
 def test_failed_tests_prevent_application(tmp_path):
     root = _repository(tmp_path)
     review = SelfPatchReview(root, tmp_path / "reviews")
@@ -108,6 +144,46 @@ def test_failed_tests_prevent_application(tmp_path):
     with pytest.raises(ValueError, match="successfully tested"):
         review.apply(proposal["id"])
     assert (root / "value.py").read_text(encoding="utf-8") == "value = 1\n"
+
+
+@requires_linux_sandbox
+def test_tests_cannot_read_host_paths(tmp_path):
+    root = _repository(tmp_path)
+    review = SelfPatchReview(root, tmp_path / "reviews")
+    host_file = tmp_path / "host-only.txt"
+    host_file.write_text("outside the test workspace", encoding="utf-8")
+    test_path = root / "tests" / "test_isolation.py"
+    test_path.write_text(
+        "from pathlib import Path\n"
+        f"def test_host_path_is_unavailable():\n    assert not Path({str(host_file)!r}).exists()\n",
+        encoding="utf-8",
+    )
+    subprocess.run(
+        ["git", "-C", str(root), "add", "tests/test_isolation.py"],
+        check=True,
+    )
+    subprocess.run(["git", "-C", str(root), "commit", "-qm", "update test"], check=True)
+    proposal = review.propose("Check host path isolation", _patch(), ["tests/test_isolation.py"])
+
+    result = review.run_tests(proposal["id"])
+
+    assert result["status"] == "tested"
+    assert result["test_result"]["passed"] is True
+
+
+def test_sandbox_fails_closed_when_bubblewrap_is_missing(monkeypatch, tmp_path):
+    monkeypatch.setattr("core.self_patch_review.sys.platform", "linux")
+    monkeypatch.setattr("core.self_patch_review.shutil.which", lambda name: None)
+
+    with pytest.raises(RuntimeError, match="require both bubblewrap and prlimit"):
+        SelfPatchReview._sandbox_command(tmp_path, tmp_path, ["tests/test_value.py"])
+
+
+def test_sandbox_fails_closed_outside_linux(monkeypatch, tmp_path):
+    monkeypatch.setattr("core.self_patch_review.sys.platform", "darwin")
+
+    with pytest.raises(RuntimeError, match="require Linux with bubblewrap"):
+        SelfPatchReview._sandbox_command(tmp_path, tmp_path, ["tests/test_value.py"])
 
 
 def test_changed_target_requires_a_new_review(tmp_path):

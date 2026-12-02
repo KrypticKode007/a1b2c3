@@ -36,6 +36,12 @@
 - Ask Auren to propose a code improvement; it saves a candidate diff without changing repository files.
 - Proposals can cover any number of eligible in-repository text files; no arbitrary patch-size, file-count, or test-count cap is imposed.
 - `self-patch list` shows saved proposals; `self-patch show <id>` displays one for review.
-- `self-patch test <id>` runs its listed tests in a temporary copy of the workspace.
+- `self-patch test <id>` runs its listed tests in a retained workspace copy using Linux bubblewrap isolation; it requires `bwrap` and `prlimit` and fails closed when unsupported.
 - `self-patch apply <id>` applies a tested proposal only after this explicit human command.
-- The test copy is not an operating-system security sandbox. Auren cannot apply, commit, or merge proposals automatically.
+- The sandbox isolates network access, mounts host paths read-only or unmounted, and applies resource limits. It does not protect against kernel vulnerabilities. Auren cannot apply, commit, or merge proposals automatically.
+
+## Git approval hooks
+
+- Install commit and push approval hooks in each clone with `bash scripts/install_git_hooks.sh`.
+- The macOS setup script installs them automatically.
+- The hooks require an interactive owner approval phrase and reject non-interactive Git operations.

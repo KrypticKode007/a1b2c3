@@ -9,6 +9,13 @@ fi
 REPO_DIR="$(cd "$(dirname "$0")" && pwd)"
 PYTHON="${PYTHON:-python3}"
 
+if [[ -x "$REPO_DIR/scripts/install_git_hooks.sh" ]]; then
+  "$REPO_DIR/scripts/install_git_hooks.sh"
+else
+  echo "Error: Git approval hook installer is missing or not executable." >&2
+  exit 1
+fi
+
 if ! "$PYTHON" -c 'import sys; sys.exit(0 if sys.version_info >= (3, 10) else 1)'; then
   echo "Error: Python 3.10 or newer is required." >&2
   exit 1

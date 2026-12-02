@@ -19,6 +19,8 @@ ollama pull qwen2.5-coder:3b
 ./Launch_Auren.command
 ```
 
+The setup script also configures the repository's commit and push approval hooks. In other clones, run `bash scripts/install_git_hooks.sh`.
+
 The default provider is loopback Ollama. Having `OPENAI_API_KEY` set does not enable a hosted provider. To explicitly use an OpenAI-compatible endpoint, set `LLM_PROVIDER=openai-compatible`, then configure `LLM_API_KEY` (or `OPENAI_API_KEY`) and optionally `LLM_BASE_URL`.
 
 ## 4. Try the Assistant

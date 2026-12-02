@@ -1239,8 +1239,8 @@ if __name__ == "__main__":
         try:
             import uvicorn
             from web_hud import create_hud_app
-            print("Auren Living Avatar & HUD Server running on http://0.0.0")
-            uvicorn.run(create_hud_app(app), host="0.0.0.0", port=8765, log_level="info")
+            print("Auren Living Avatar & HUD Server running on http://127.0.0.1:8765")
+            uvicorn.run(create_hud_app(app), host="127.0.0.1", port=8765, log_level="info")
         except ImportError:
             from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
             from core.avatar_popup_ui import AVATAR_POPUP_HTML
@@ -1319,14 +1319,7 @@ if __name__ == "__main__":
                     except Exception as exc:
                         import traceback; traceback.print_exc()
                         self._send(200, "application/json", json.dumps({"action": "ask", "reply": f"Let me recalibrate for a second: {exc}", "emotion": "serene"}))
-            print("Auren Living Avatar Server (stdlib mode) running on http://127.0.0")
-            import socket
-            class DualStackServer(ThreadingHTTPServer):
-                allow_reuse_address = True
-                address_family = socket.AF_INET6
-                def server_bind(self):
-                    self.socket.setsockopt(socket.IPPROTO_IPV6, socket.IPV6_V6ONLY, 0)
-                    super().server_bind()
-            DualStackServer(("::", 8765), FallbackHandler).serve_forever()
+            print("Auren Living Avatar Server (stdlib mode) running on http://127.0.0.1:8765")
+            ThreadingHTTPServer(("127.0.0.1", 8765), FallbackHandler).serve_forever()
     else:
         app.start()
