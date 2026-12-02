@@ -1,4 +1,4 @@
-name: Build & Release Auren Android Overlay APK (v5.4.0)
+name: Build & Release Auren Android Overlay APK (v13.2.0)
 
 on:
   push:
@@ -24,15 +24,15 @@ jobs:
           gradle wrapper --gradle-version 8.5
           chmod +x gradlew
           ./gradlew assembleDebug
-          cp app/build/outputs/apk/debug/app-debug.apk ../auren-overlay-v5.4.0.apk
+          cp app/build/outputs/apk/debug/app-debug.apk ../auren-overlay-v13.2.0.apk
       - name: Upload Auren Overlay APK Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: auren-overlay-v5.4.0
-          path: auren-overlay-v5.4.0.apk
+          name: auren-overlay-v13.2.0
+          path: auren-overlay-v13.2.0.apk
       - name: Publish GitHub Release on Tag
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
-          files: auren-overlay-v5.4.0.apk
+          files: auren-overlay-v13.2.0.apk
           generate_release_notes: true

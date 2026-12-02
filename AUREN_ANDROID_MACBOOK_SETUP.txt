@@ -1,0 +1,134 @@
+Auren Nokia C300 + Mac USB/ADB Setup
+====================================
+
+Purpose
+-------
+Runs Auren from the Mac and displays the overlay on the Nokia C300 over a USB cable.
+This setup disables voice autonomy and uses no motor or actuator output.
+
+Prerequisites
+-------------
+- A Mac with macOS and an available USB port
+- A data-capable USB-C or USB-A cable
+- A Nokia C300
+- Internet access for the first setup and model downloads
+- Auren repository checked out on the Mac
+
+1. Install Mac tools
+--------------------
+Open Terminal and run:
+
+    /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
+    brew install android-platform-tools ollama
+
+Verify:
+
+    adb version
+    ollama --version
+    python3 --version
+
+2. Prepare the Nokia C300
+-------------------------
+On the phone:
+
+1. Open Settings.
+2. Open About Phone.
+3. Tap Build Number seven times.
+4. Open Settings > System > Developer Options.
+5. Enable USB debugging.
+6. Unlock the phone.
+7. Connect it to the Mac with the USB cable.
+8. Accept the USB debugging authorization prompt.
+9. If Android asks to allow this computer, choose Allow.
+
+Optional: if installing the APK through Chrome or Files, enable Install Unknown Apps
+for that app.
+
+3. Run the Mac setup
+--------------------
+Clone or update the repository, then run:
+
+    cd /path/to/a1b2c3
+    bash scripts/setup_android_overlay_macos.sh
+
+To skip downloading model files because they are already installed:
+
+    bash scripts/setup_android_overlay_macos.sh --no-pull
+
+The script:
+- Creates or updates .venv
+- Installs Python dependencies
+- Starts local Ollama with cloud features disabled
+- Downloads the default local models unless --no-pull is used
+- Verifies an authorized adb device
+- Forwards phone ports 8765 and 8766 to the Mac
+- Downloads and installs the v13.2.0 Android overlay APK
+- Starts Auren on 127.0.0.1:8765
+
+4. Verify ADB and the servers
+-----------------------------
+Run:
+
+    adb devices
+    adb reverse --list
+    curl http://127.0.0.1:8765/
+    curl http://127.0.0.1:11434/api/tags
+
+adb devices should show the phone as "device", not "unauthorized".
+adb reverse --list should include TCP ports 8765 and 8766.
+
+5. Launch the phone overlay
+---------------------------
+On the phone:
+
+1. Open Auren Overlay.
+2. Grant Camera and Microphone permissions.
+3. Open Display over other apps.
+4. Enable permission for Auren Overlay.
+5. Tap Launch Floating Auren.
+
+The overlay phone WebView should load Auren from port 8765.
+The camera and IMU/WebSocket bridge uses port 8766.
+
+6. Basic smoke test
+-------------------
+On the Mac:
+
+    curl -X POST http://127.0.0.1:8765/api/action \
+      -H 'Content-Type: application/json' \
+      -d '{"action":"ask","text":"Reply with exactly: Auren is running locally."}'
+
+In the Auren overlay, confirm the chat or HUD response appears.
+
+7. Logs and PID files
+---------------------
+- Auren: ~/.auren-server.log
+- Ollama: ~/.auren-ollama.log
+- Auren PID: ~/.auren-server.pid
+- Ollama PID: ~/.auren-ollama.pid
+
+View:
+
+    tail -n 50 ~/.auren-server.log
+    tail -n 50 ~/.auren-ollama.log
+
+8. Stop and restart
+-------------------
+Stop services:
+
+    if test -f ~/.auren-server.pid; then kill "$(cat ~/.auren-server.pid)" 2>/dev/null || true; fi
+    if test -f ~/.auren-ollama.pid; then kill "$(cat ~/.auren-ollama.pid)" 2>/dev/null || true; fi
+    adb reverse --remove-all
+
+Restart manually:
+
+    cd /path/to/a1b2c3
+    bash scripts/setup_android_overlay_macos.sh --no-pull
+
+9. Safety
+---------
+- Do not connect motors or other actuators during the first overlay test.
+- Keep the E-STOP button and an independent physical emergency stop available.
+- Keep voice actuation disabled.
+- The phone is a display/sensor terminal; it is not an approval or safety authority.
+- Software tests do not certify physical hardware safety.

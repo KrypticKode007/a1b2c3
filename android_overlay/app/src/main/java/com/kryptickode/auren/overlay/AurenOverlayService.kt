@@ -212,9 +212,9 @@ class AurenOverlayService : LifecycleService() {
             getSystemService(NotificationManager::class.java).createNotificationChannel(ch)
         }
         val notif = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            Notification.Builder(this, chId).setContentTitle("Auren 3D v6.0.2 Active").setContentText("CameraX Flip + Vision + WS Bridge").setSmallIcon(android.R.drawable.ic_btn_speak_now).build()
+            Notification.Builder(this, chId).setContentTitle("Auren Overlay v13.2.0 Active").setContentText("Mac ADB bridge: HUD 8765, WebSocket 8766").setSmallIcon(android.R.drawable.ic_btn_speak_now).build()
         } else Notification()
-        startForeground(602, notif)
+        startForeground(130200, notif)
     }
 
     override fun onDestroy() {
