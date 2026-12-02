@@ -22,6 +22,8 @@ def test_commit_hook_requires_exact_live_approval_phrase():
     assert 'read -r answer </dev/tty' in hook
     assert 'answer" != "APPROVE COMMIT"' in hook
     assert "interactive approval" in hook
+    assert "[[ ! -r /dev/tty ]]" in hook
+    assert "-t 0" not in hook
 
 
 def test_push_hook_requires_exact_live_approval_phrase():
@@ -30,6 +32,8 @@ def test_push_hook_requires_exact_live_approval_phrase():
     assert 'answer" != "APPROVE PUSH"' in hook
     assert "remote_name" in hook
     assert "push_fingerprint" in hook
+    assert "[[ ! -r /dev/tty ]]" in hook
+    assert "-t 0" not in hook
 
 
 def test_push_scripts_explicitly_block_noninteractive_execution():
