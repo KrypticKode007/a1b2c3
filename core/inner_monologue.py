@@ -18,7 +18,7 @@ class AffectiveState:
             val = getattr(self, field)
             setattr(self, field, max(0.0, min(1.0, round(val, 4))))
 
-    def decay_toward_baseline(self, rate: float = 0.05) -> None:
+    def decay_toward_baseline(self, rate: float = 0.02) -> None:
         baselines = {
             "curiosity": 0.50,
             "focus": 0.60,
@@ -62,14 +62,22 @@ class InnerMonologueEngine:
         def _on_event(evt) -> None:
             topic = getattr(evt, "topic", "")
             with self._lock:
-                if "error" in topic or "conflict" in topic:
-                    self.state.urgency += 0.20
-                    self.state.confidence -= 0.10
-                    self.state.cognitive_load += 0.15
-                elif "user" in topic or "dialogue" in topic:
-                    self.state.focus += 0.15
+                if "error" in topic or "conflict" in topic or "thermal_throttle" in topic:
+                    self.state.urgency += 0.22
+                    self.state.confidence -= 0.08
+                    self.state.cognitive_load += 0.16
+                elif any(k in topic for k in ("user", "dialogue", "voice", "mission.scheduled")):
+                    self.state.focus += 0.14
                     self.state.curiosity += 0.10
-                    self.state.cognitive_load += 0.10
+                    self.state.cognitive_load += 0.14
+                    self.state.urgency += 0.12
+                elif topic in ("ncc.telemetry", "monologue.council_trace", "mesh.push_queued"):
+                    self.state.cognitive_load += 0.06
+                    self.state.urgency += 0.04
+                    self.state.focus += 0.03
+                elif "mission.completed" in topic:
+                    self.state.confidence += 0.08
+                    self.state.urgency = max(0.10, self.state.urgency - 0.10)
                 elif "memory" in topic or "recall" in topic:
                     self.state.confidence += 0.08
                     self.state.focus += 0.05
