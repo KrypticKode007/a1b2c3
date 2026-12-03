@@ -1,3 +1,4 @@
+import weakref
 import os, glob, json, time, base64, socket, asyncio
 from core.motor_babbler import MotorBabbler, build_v8_watchdog_packet
 from core.dream_consolidator import DreamConsolidator
@@ -15,6 +16,7 @@ class DualSpinalLink:
         self.port = self._detect_port()
         self.ser = None
         self.udp = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        weakref.finalize(self, self.udp.close)
         self.estopped = False
         if self.port:
             try:

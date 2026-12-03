@@ -1,3 +1,4 @@
+import weakref
 import math
 import sqlite3
 import time
@@ -6,6 +7,8 @@ import numpy as np
 class CognitiveMemoryStore:
     def __init__(self, db_path="auren_semantic_memory.db"):
         self.conn = sqlite3.connect(db_path, check_same_thread=False)
+        weakref.finalize(self, self.conn.close)
+        weakref.finalize(self, self.conn.close)
         self._init_table()
 
     def _init_table(self):

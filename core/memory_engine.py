@@ -1,3 +1,4 @@
+import weakref
 import hashlib, json, math, re, sqlite3, time
 from typing import Any, Dict, List, Tuple
 
@@ -6,6 +7,8 @@ class SemanticMemoryEngine:
         self.db_path = db_path
         self.dim = dim
         self.conn = sqlite3.connect(self.db_path, check_same_thread=False)
+        weakref.finalize(self, self.conn.close)
+        weakref.finalize(self, self.conn.close)
         self.conn.execute("PRAGMA journal_mode=WAL;")
         self.conn.execute("PRAGMA synchronous=NORMAL;")
         self.conn.execute(

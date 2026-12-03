@@ -1,3 +1,4 @@
+import weakref
 import json
 import sqlite3
 import time
@@ -12,6 +13,8 @@ class PersistentSelfModel:
         self.db_path = str(db_path)
         Path(self.db_path).parent.mkdir(parents=True, exist_ok=True)
         self.conn = sqlite3.connect(self.db_path, check_same_thread=False)
+        weakref.finalize(self, self.conn.close)
+        weakref.finalize(self, self.conn.close)
         self.conn.execute("PRAGMA journal_mode=WAL")
         self.conn.execute("PRAGMA synchronous=NORMAL")
         self.conn.executescript(

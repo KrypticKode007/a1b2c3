@@ -1,3 +1,4 @@
+import weakref
 import json
 import socket
 import sys
@@ -26,6 +27,7 @@ class HiddenRoboticsTriad:
         self.ros2_udp_host = ros2_udp_host
         self.ros2_udp_port = ros2_udp_port
         self._udp_sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        weakref.finalize(self, self._udp_sock.close)
         self.gps_state: Dict[str, float] = {"lat": 0.0, "lon": 0.0, "speed_mps": 0.0}
         self.strongbox_armed: bool = True
         self._bind_robotics_ops()
