@@ -31,9 +31,21 @@ For the isolated software-generation criteria, run:
 python3 -m pytest -q tests/test_evolution_sandbox.py
 ```
 
-For self-patch review, use the documented Linux bubblewrap sandbox workflow.
-That check is separate from the release gate and must fail closed if its
-required isolation tools are unavailable.
+The Linux release suite also tests the self-patch review sandbox. On Linux,
+those tests require `bubblewrap`, `prlimit`, and a Python environment whose
+base prefix is under `/usr`. The Linux CI workflow uses a virtual environment
+built from the system Python to satisfy this boundary. On macOS, the
+Linux-specific sandbox tests are skipped.
+
+For focused self-patch review tests, run:
+
+```bash
+python3 -m pytest -q tests/test_self_patch_review.py
+```
+
+The feature itself remains a separate trust boundary: use only the documented
+Linux bubblewrap sandbox, and fail closed if required isolation tools are
+unavailable.
 
 ## Pass criteria
 
