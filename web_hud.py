@@ -129,6 +129,59 @@ setInterval(pollInnerState, 3000);
 pollInnerState();
 </script>
 
+
+<div id="m4-live-cards" style="margin-top:12px;display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px;font-family:monospace;font-size:12px;">
+  <div style="padding:12px;border:1px solid #2b3440;border-radius:8px;background:#0f141a;color:#e6edf3;">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+      <span style="font-weight:bold;color:#f0883e;">ROBOTICS &amp; SAFETY TELEMETRY</span>
+      <span id="rob-mode-badge" style="padding:2px 6px;border-radius:4px;background:#da3633;color:#fff;font-weight:bold;">INHIBITED</span>
+    </div>
+    <div id="rob-vitals" style="line-height:1.6;color:#c9d1d9;">E-Stop: ACTIVE | Tilt Safe: NO | Battery: 100%</div>
+    <div id="rob-pose" style="margin-top:4px;color:#8b949e;">Pose (x, y, &theta;): 0.00, 0.00, 0.00 rad</div>
+  </div>
+  <div style="padding:12px;border:1px solid #2b3440;border-radius:8px;background:#0f141a;color:#e6edf3;">
+    <div style="font-weight:bold;margin-bottom:8px;color:#a371f7;">SENSORY &amp; DREAM CONSOLIDATION</div>
+    <div id="sensory-counts" style="line-height:1.6;color:#c9d1d9;">Vision Events: 0 | Audio Events: 0</div>
+    <div id="dream-counts" style="margin-top:4px;color:#8b949e;">Stored Thoughts: 0 | Dream Cycles: 0</div>
+  </div>
+</div>
+<script>
+async function pollM4Cards() {
+  try {
+    const res = await fetch('/api/robotics-telemetry');
+    if (!res.ok) return;
+    const data = await res.json();
+    const r = data.robotics || {};
+    const s = data.sensory || {};
+    const p = data.persistence || {};
+    const badge = document.getElementById('rob-mode-badge');
+    if (badge) {
+      const active = r.mode === 'ACTIVE_READY';
+      badge.textContent = r.mode || 'INHIBITED';
+      badge.style.background = active ? '#238636' : '#da3633';
+    }
+    const vitals = document.getElementById('rob-vitals');
+    if (vitals) {
+      vitals.textContent = `E-Stop: ${r.estop_active ? 'ACTIVE' : 'CLEAR'} | Tilt Safe: ${r.tilt_safe ? 'YES' : 'NO'} | Battery: ${(r.battery_pct ?? 100).toFixed(1)}%`;
+    }
+    const pose = document.getElementById('rob-pose');
+    if (pose) {
+      pose.textContent = `Pose (x, y, θ): ${(r.pose_x ?? 0).toFixed(2)}, ${(r.pose_y ?? 0).toFixed(2)}, ${(r.heading_rad ?? 0).toFixed(2)} rad`;
+    }
+    const sensory = document.getElementById('sensory-counts');
+    if (sensory) {
+      sensory.textContent = `Vision Events: ${s.vision_events ?? 0} | Audio Events: ${s.audio_events ?? 0}`;
+    }
+    const dreams = document.getElementById('dream-counts');
+    if (dreams) {
+      dreams.textContent = `Stored Thoughts: ${p.stored_thoughts ?? 0} | Dream Cycles: ${p.dream_consolidations ?? 0}`;
+    }
+  } catch (e) {}
+}
+setInterval(pollM4Cards, 2500);
+pollM4Cards();
+</script>
+
 </body>
 </html>"""
 
