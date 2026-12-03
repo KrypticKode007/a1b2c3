@@ -300,6 +300,64 @@ setInterval(pollM7, 3000);
 pollM7();
 </script>
 
+
+<div id="m8-ncc-card" style="margin-top:12px;padding:12px;border:1px solid #2b3440;border-radius:8px;background:#0f141a;color:#e6edf3;font-family:monospace;font-size:12px;">
+  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+    <span style="font-weight:bold;color:#ffa657;">⚡ C++11 NCC ENGINE &amp; BRAINSTEM TELEMETRY</span>
+    <span id="ncc-mode-badge" style="padding:2px 6px;border-radius:4px;background:#238636;color:#fff;font-weight:bold;">CPP11_NATIVE</span>
+  </div>
+  <div id="ncc-metrics-grid" style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:8px;">
+    <div style="background:#161b22;padding:6px;border-radius:4px;">Brainstem Arousal: <b id="ncc-arousal">0.00</b></div>
+    <div style="background:#161b22;padding:6px;border-radius:4px;">Claustrum Sync: <b id="ncc-sync">0.00</b></div>
+    <div style="background:#161b22;padding:6px;border-radius:4px;">Thalamic Gated: <b id="ncc-thalamic">0</b></div>
+    <div style="background:#161b22;padding:6px;border-radius:4px;">Recalled Memories: <b id="ncc-mem">0</b></div>
+  </div>
+  <div id="ncc-vitals" style="color:#8b949e;margin-bottom:8px;">Core Temp: 31.0°C | Energy: 100.0% | Status: SIMULATED</div>
+  <div style="display:flex;gap:8px;align-items:center;">
+    <input id="ncc-stim-input" type="text" placeholder="Enter stimulus for C++11 NCC engine..." style="flex:1;padding:5px 8px;background:#161b22;border:1px solid #30363d;border-radius:4px;color:#e6edf3;font-family:monospace;font-size:12px;" />
+    <button onclick="pulseNccStimulus()" style="padding:5px 12px;background:#d29922;color:#0f141a;font-weight:bold;border:none;border-radius:4px;cursor:pointer;">Pulse C++11 Engine</button>
+  </div>
+</div>
+<script>
+async function pulseNccStimulus() {
+  const inp = document.getElementById('ncc-stim-input');
+  const stim = (inp && inp.value.trim()) ? inp.value.trim() : 'Manual HUD neural pulse';
+  const res = await fetch('/api/ncc/stimulate', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({stimulus: stim})
+  });
+  if (res.ok) {
+    renderNccData(await res.json());
+    if (inp) inp.value = '';
+  }
+}
+function renderNccData(d) {
+  if (!d) return;
+  const badge = document.getElementById('ncc-mode-badge');
+  if (badge) badge.textContent = d.engine_mode || 'CPP11_NATIVE';
+  const ar = document.getElementById('ncc-arousal');
+  if (ar) ar.textContent = Number(d.brainstem_arousal ?? 0).toFixed(4);
+  const sy = document.getElementById('ncc-sync');
+  if (sy) sy.textContent = Number(d.claustrum_sync ?? 0).toFixed(4);
+  const th = document.getElementById('ncc-thalamic');
+  if (th) th.textContent = String(d.thalamic_gated_count ?? 0);
+  const mm = document.getElementById('ncc-mem');
+  if (mm) mm.textContent = String(d.recalled_memories ?? 0);
+  const vt = document.getElementById('ncc-vitals');
+  const hv = d.hardware_vitals || {};
+  if (vt) vt.textContent = `Core Temp: ${Number(hv.temperature ?? 31).toFixed(1)}°C | Energy: ${Number(hv.percentage ?? 100).toFixed(1)}% | Status: ${hv.status || 'NOMINAL'}`;
+}
+async function pollNcc() {
+  try {
+    const res = await fetch('/api/ncc');
+    if (res.ok) renderNccData(await res.json());
+  } catch (e) {}
+}
+setInterval(pollNcc, 3000);
+pollNcc();
+</script>
+
 </body>
 </html>"""
 
@@ -490,62 +548,44 @@ def create_hud_app(auren_system: Any):
     @app.get("/api/ncc")
 
 
-    async def get_ncc_state():
+    async def get_ncc_state(stimulus: str = ""):
 
 
         sys_ref = globals().get("_ACTIVE_SYSTEM") or locals().get("system") or locals().get("auren_system")
 
 
-        m7 = getattr(sys_ref, "m7", None) if sys_ref is not None else None
+        ncc = getattr(sys_ref, "ncc", None) if sys_ref is not None else None
 
 
-        im = getattr(sys_ref, "inner_monologue", None) if sys_ref is not None else None
+        if ncc is not None:
 
 
-        tg = getattr(sys_ref, "thermal_guard", None) if sys_ref is not None else None
+            return ncc.query_stimulus(stimulus) if stimulus else ncc.get_snapshot()
 
 
-        snap = m7.get_snapshot() if m7 is not None else {}
+        return {"powered": True, "engine_mode": "OFFLINE", "brainstem_arousal": 0.0, "claustrum_sync": 0.0, "thalamic_gated_count": 0, "recalled_memories": 0}
 
 
-        t_snap = tg.get_snapshot() if tg is not None else {"battery_pct": 100.0, "thermal_status": "NOMINAL"}
+
+    @app.post("/api/ncc/stimulate")
 
 
-        return {
+    async def post_ncc_stimulate(payload: dict):
 
 
-            "powered": True,
+        sys_ref = globals().get("_ACTIVE_SYSTEM") or locals().get("system") or locals().get("auren_system")
 
 
-            "claustrum_sync": round(snap.get("matrix", {}).get("confidence", 0.85), 4),
+        ncc = getattr(sys_ref, "ncc", None) if sys_ref is not None else None
 
 
-            "emotion": snap.get("last_appraisal", "Calm Warmth & Presence"),
+        if ncc is None:
 
 
-            "affective_matrix": snap.get("matrix", {}),
+            return JSONResponse({"error": "ncc_unavailable"}, status_code=503)
 
 
-            "council": (snap.get("latest_council") or {}).get("council", {}),
-
-
-            "hardware_vitals": {
-
-
-                "percentage": t_snap.get("battery_pct", 100.0),
-
-
-                "status": t_snap.get("thermal_status", "NOMINAL"),
-
-
-            },
-
-
-            "recent_thoughts": (im.get_snapshot().get("recent_thoughts", []) if im is not None else []),
-
-
-        }
-
+        return ncc.query_stimulus(str(payload.get("stimulus", "Interactive HUD stimulus")))
 
 
     @app.websocket("/ws")
