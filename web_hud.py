@@ -146,6 +146,17 @@ def create_hud_app(auren_system: Any):
     app = FastAPI(title="Auren v8.0.0 Cognitive Organism HUD")
     license_mgr = LicenseManager()
 
+    @app.get("/api/robotics-telemetry")
+
+    async def get_robotics_telemetry():
+
+        sys_ref = globals().get("_ACTIVE_SYSTEM") or locals().get("system") or locals().get("auren_system")
+
+        m4 = getattr(sys_ref, "m4", None) if sys_ref is not None else None
+
+        return m4.get_telemetry_snapshot() if m4 is not None else {"robotics": {"estop_active": True, "mode": "INHIBITED"}, "sensory": {}, "persistence": {}}
+
+
     @app.get("/api/inner-state")
     async def get_inner_state():
         sys_ref = globals().get("_ACTIVE_SYSTEM") or locals().get("system") or locals().get("auren_system")
