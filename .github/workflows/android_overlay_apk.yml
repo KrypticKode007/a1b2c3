@@ -1,4 +1,4 @@
-name: Build & Release Auren Android Overlay APK (v13.2.0)
+name: Build Auren Android Overlay Candidate
 
 on:
   push:
@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   build-apk:
@@ -18,21 +18,15 @@ jobs:
         with:
           distribution: 'temurin'
           java-version: '17'
-      - name: Generate Gradle Wrapper & Build Debug APK
+      - name: Build debug APK candidate
         working-directory: android_overlay
         run: |
           gradle wrapper --gradle-version 8.5
           chmod +x gradlew
           ./gradlew assembleDebug
-          cp app/build/outputs/apk/debug/app-debug.apk ../auren-overlay-v13.2.0.apk
-      - name: Upload Auren Overlay APK Artifact
+          cp app/build/outputs/apk/debug/app-debug.apk "../auren-overlay-${GITHUB_REF_NAME}.apk"
+      - name: Upload non-release candidate artifact
         uses: actions/upload-artifact@v4
         with:
-          name: auren-overlay-v13.2.0
-          path: auren-overlay-v13.2.0.apk
-      - name: Publish GitHub Release on Tag
-        if: startsWith(github.ref, 'refs/tags/v')
-        uses: softprops/action-gh-release@v2
-        with:
-          files: auren-overlay-v13.2.0.apk
-          generate_release_notes: true
+          name: auren-overlay-${{ github.ref_name }}
+          path: auren-overlay-${{ github.ref_name }}.apk

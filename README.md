@@ -28,15 +28,37 @@ At the `You >` prompt, try `hud`, `index-dir ./your_folder`, `recall <query>`, `
 * **Interaction tone memory:** Optional and disabled by default. `interaction-memory on` stores short excerpts and deterministic text-cue labels from later assistant turns in local SQLite; `off`, `show`, and `clear` manage it. Labels are classifications of visible text, not feelings, emotion diagnosis, or subjective experiences. This toggle controls the extra tone-tagged records; existing dialogue episode logging is unchanged. Enable/manage it in the CLI before using the web HUD; the HUD has no authentication and cannot safely expose memory controls.
 * **Global workspace prototype:** Registered dialogue, memory, self-model, planning, perception, safety, prediction, conflict, and surprise signals compete for attention. Each signal records an adapter-assigned source reference, evidence status, trace ID, timestamp, and producer-estimated confidence; unregistered producers are marked unknown and cannot win. Safety overrides and explicit attention priorities outrank salience. Competition is event-driven per workspace cycle, not an unbounded background actuator loop, and evidence-bearing payloads are traceable when available. `attention-bench` compares routing enabled, disabled, and redirected in offline synthetic cases. These are architectural metrics, not evidence of consciousness or real-world decision safety.
 * **HUD:** FastAPI-based local interface in [web_hud.py](web_hud.py).
-* **Experimental robotics:** Packet encoding, watchdogs, odometry parsing, and HTTP/UDP bridges exist in [core/](core), with ESP32 firmware in [firmware/](firmware). Test fixtures and loopback tests are not physical hardware validation.
+* **Third-eye observer:** The `third-eye` CLI command and `third_eye` tool summarize current camera telemetry (detector-reported faces, pixel change, and luminance) with explicit evidence and limitations. They do not infer identity, emotion, intent, danger, or off-camera state and are not a safety monitor.
+* **Answer evidence:** `explain-last` (or the `explain_last_response` tool) shows which retrieved memory passed relevance filters, the attention signal selected, the provider/model path, and explicit verification limits for the last response. Retrieval scores are labeled as relevance—not truth probability—and model answers are marked as not independently fact-checked.
+* **Experimental robotics:** Packet encoding, watchdogs, odometry parsing, and HTTP/UDP bridges exist in [core/](core), with ESP32 firmware in [firmware/](firmware). Live-sensor mode inhibits physical outputs when tilt data is missing or unsafe; `--mock` disables physical outputs. Test fixtures and loopback tests are not physical hardware validation.
 
-## Development
+## Tests and development
 
 ```bash
 python3 -m venv .venv
-.venv/bin/python -m pip install -r requirements-dev.txt
-.venv/bin/python -m pytest -q
+.venv/bin/python -m pip install -r requirements-dev.txt -r requirements.txt
+make verify-release
 ```
+
+`make verify-release` runs the full Python suite and C++ tests. The Linux and [macOS verification workflows](.github/workflows/macos_verify.yml) run this gate on pull requests, pushes to `main`, and `v*` tags; a tag is only a candidate, not an automatic public release. The Android workflow likewise uploads a version-named debug APK candidate and does not publish a release. For local macOS setup and test instructions, see [ONBOARDING.md](ONBOARDING.md). Test results do not certify physical robot safety.
+
+For business scope and current commercial readiness, see [BUSINESS_OVERVIEW.md](BUSINESS_OVERVIEW.md), [COMMERCIAL_PITCH.md](COMMERCIAL_PITCH.md), and [PRICING.md](PRICING.md). Candidate pass/fail criteria and the go/no-go record are in [RELEASE_VERIFICATION.md](RELEASE_VERIFICATION.md) and [RELEASE_CHECKLIST.md](RELEASE_CHECKLIST.md).
+
+### Controlled release and rollback
+
+1. Prepare a reviewed, clean commit with release notes and a unique `v*` candidate tag. Confirm Linux and macOS release-verification checks pass on that exact commit; do not distribute artifacts while checks are pending or failing.
+2. Smoke-test a clean install on the supported workstation target: launch, complete a basic assistant turn, verify local memory persists after restart, and confirm clean shutdown. Android candidates require separate testing on intended Android devices; debug APK builds are not production sign-offs.
+3. Promote manually in stages: maintainer install first, then an explicitly opted-in pilot, then broader distribution only after the pilot meets the release acceptance criteria. No workflow automatically publishes or deploys a release.
+4. Before upgrading an installation, stop the app and back up its local data/configuration. Monitor startup, crashes, and reported regressions during each stage. Any data loss, startup failure, critical regression, or unsafe behavior blocks further rollout.
+5. To roll back, stop distribution, reinstall the previous known-good tagged version, and restore the pre-upgrade data backup if required. Preserve logs and the failed candidate for diagnosis; do not overwrite the known-good tag.
+
+Release acceptance requires passing Linux/macOS test gates, a successful target-machine smoke test, no known critical regressions, and an identified previous version plus restorable backup. Software tests do not certify physical robot safety.
+
+### Verification criteria and boundaries
+
+* A candidate software generation must pass the focused, offline `tests/test_evolution_sandbox.py` gate. It checks repeatable simulation results, rollback when verification fails, and that generation tuning imports no Android or robotics adapters. Generations must not require Android devices, ROS, serial/GPIO hardware, or physical actuation.
+* The workstation baseline is `make verify-release`; a passing baseline verifies software behavior only, not Android compatibility or physical robotics safety. Verify those separately on their intended targets, with supervised hardware-in-the-loop tests and an independent emergency stop.
+* Self-patch tests are a separate trust boundary: run only in the documented Linux bubblewrap sandbox, fail closed when it is unavailable, and require a passing result followed by a separate explicit apply command.
 
 The main HUD has a browser microphone button (browser speech-recognition support varies; grant microphone permission and use localhost or HTTPS). CLI microphone and wake-word modes require `SpeechRecognition`, `PyAudio`, and `openai-whisper`; hands-free VAD also requires `sounddevice`. These packages are optional and are not included in the minimal setup. Install them with `.venv/bin/python -m pip install SpeechRecognition PyAudio openai-whisper sounddevice` after installing the OS PortAudio development package required by PyAudio. Local Whisper may download model weights on first use.
 

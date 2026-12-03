@@ -1,24 +1,23 @@
+# Python caches and environments
 __pycache__/
+.pytest_cache/
 .venv/
 
 *.db
 *.db-wal
 *.db-shm
 auren_memory_log.json
-__pycache__/
-*.db
+*.log
+*.bak
+
 mlx_data/
 modules/
 dist/
-*.log
-*.db
-*.bak
 dist_apk/
 core/forged_tools/forged_*.py
 
 # C++11 NCC Engine
 auren_ncc_engine
-*.db
 *.o
 
 tests/test_ncc_engine

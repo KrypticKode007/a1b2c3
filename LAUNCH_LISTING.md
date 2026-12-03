@@ -1,13 +1,36 @@
-# LifeBook Gen-1: Auren Sovereign AI Workstation (v5.4.0)
+# Auren developer preview
 
-**Your Personal Cyber-Physical AI Companion — 100% Local Privacy, 3D Expressive Avatar, Self-Healing Codebase & Robotics Ready.**
+**Status: experimental source-available project; not a production or safety
+certified product.**
 
-### What's New in v5.4.0
-1. **3D Articulated Avatar & Vocal Motor Cortex:** Real-time WebGL depth-mapped portrait with viseme-synced lip movement, Third-Eye intuition glow, emotional pitch/rate contours, and human anatomy self-tuning.
-2. **Temporal & Causal Synthesis (`Before -> During -> After`):** Accumulates every conversation, emotional shift, on-screen capture, and off-screen camera observation into a persistent causal memory ledger.
-3. **6-Repository Unified Nervous System:** Integrates `Hidden-Robotics`, `AI-Research-Lab` (JIT Capability Forge), `Holonomic-Sentience-Core`, `-nkryptd` cyber-shielding, and `Silent-failure-hunter-` immune auditing.
-4. **Native Android System-Wide Floating Overlay (`android_overlay/`):** Pop Auren in and out over any Android app as a draggable floating bubble and interactive pod.
+Auren is a local-first assistant prototype for workstation experimentation.
+The project combines a Python command interface, local memory and document
+retrieval, configurable language-model routing, and experimental observer
+tools.
 
-### Included Editions
-* **Community Edition (Apache-2.0):** Full source code, 3D WebGL HUD, ACT-R & Temporal memory, and Android overlay project.
-* **Pro & Robotics Workstation License:** Commercial deployment rights, custom MLX QLoRA fine-tuning pipelines, and priority hardware bridge support.
+## Current capabilities
+
+- Run the assistant with a local Ollama model by default.
+- Index supported local documents and inspect retrieved memories.
+- Review evidence and limitations associated with the last response.
+- Run the automated Python and C++ verification gate with
+  `make verify-release`.
+
+## Important limitations
+
+- Generated responses can be inaccurate and are not independently verified.
+- Local inference is the default, not a guarantee that every configuration or
+  integration stays offline. Hosted-compatible providers require explicit
+  configuration.
+- Android builds are debug candidates and require separate device testing.
+- Robotics and physical actuation are experimental. Automated tests are not
+  hardware validation or a substitute for an independent emergency stop and
+  supervised testing.
+- This project is not represented as a medical, security, or safety product.
+
+## Availability
+
+There is no live paid download or purchase channel currently configured. See
+[PRICING.md](PRICING.md) for licensing status and [ONBOARDING.md](ONBOARDING.md)
+for the macOS workstation setup. Read [SECURITY_WHITEPAPER.md](SECURITY_WHITEPAPER.md)
+before using sensitive data.

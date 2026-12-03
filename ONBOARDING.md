@@ -34,9 +34,15 @@ At the `You >` prompt:
 The assistant can fall back to retrieval-only operation if Ollama is unavailable; it will say so rather than pretend to generate an answer. PDF and DOCX parsing is included in the base install. Voice input is optional and uses local Whisper transcription; the model may need to be downloaded before first use. Camera analysis is basic OpenCV face/motion telemetry, not general-purpose object recognition.
 
 ## 5. Run Tests
+
+On macOS, run the same Python and C++ checks used by the macOS verification workflow:
+
 ```bash
-.venv/bin/python -m pip install -r requirements-dev.txt
-.venv/bin/python -m pytest -q
+.venv/bin/python -m pip install -r requirements-dev.txt -r requirements.txt
+make verify-release
 ```
+
+The same release verification gate runs on macOS 14 with Python 3.12 for pushes and pull requests targeting `main` and `v*` tags. A passing gate does not replace target-machine smoke testing or certify physical robot safety.
+See [RELEASE_VERIFICATION.md](RELEASE_VERIFICATION.md) for the pass/fail criteria and [RELEASE_CHECKLIST.md](RELEASE_CHECKLIST.md) to record candidate evidence.
 
 The robotics, autonomy, and bio-inspired modules are experimental. Their unit tests do not certify physical robot safety; do not connect motors without an independent hardware emergency stop and supervised testing.

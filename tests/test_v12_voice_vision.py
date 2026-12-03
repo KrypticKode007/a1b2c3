@@ -27,7 +27,13 @@ def test_voice_intent_routing_and_estop(monkeypatch, tmp_path, server_runner):
         lambda *args: "place_test",
     )
     monkeypatch.setattr("core.overlay_bridge._SLAM_WATCHDOG.save_map", lambda: None)
-    rt = AurenRuntime(use_live_sensors=False)
+    monkeypatch.setattr("core.runtime.read_device_tilt", lambda: {
+        "roll_deg": 0.0,
+        "pitch_deg": 0.0,
+        "sensor_live": 1.0,
+    })
+    monkeypatch.setattr("core.runtime.send_uart_frame", lambda packet, port=None: True)
+    rt = AurenRuntime(use_live_sensors=True)
     srv = create_server(rt, host="127.0.0.1", port=0)
     port = srv.server_address[1]
     server_runner.start(srv)

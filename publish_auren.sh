@@ -9,7 +9,7 @@ if [ -n "$1" ]; then
 fi
 
 python3 -m compileall -q -x '/modules/|/\.git/' .
-python3 -m pytest -q
+make verify-release
 
 mkdir -p dist
 if [[ ! -t 0 || ! -r /dev/tty ]]; then

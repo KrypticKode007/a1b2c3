@@ -62,6 +62,26 @@ def route_embodiment_intent(
             return {"intent": "BLOCKED_ESTOP", "spoken_ack": "Cannot move while emergency stop is engaged.", "data": {"status": "blocked_by_estop"}}
         return None
 
+    autopilot_shutdown = "autopilot" in t and any(
+        phrase in t for phrase in ("stop", "off", "disable", "cancel")
+    )
+    motion_requested = not autopilot_shutdown and any(
+        phrase in t
+        for phrase in ("autopilot", "babble", "calibrate motor", "self calibrate", "explore", "curiosity", "scout", "patrol", "waypoint", "track target", "follow me", "visual track")
+    )
+    if motion_requested:
+        if not getattr(runtime, "use_live_sensors", False):
+            status = {"ready": False, "reason": "live_sensors_disabled"}
+        else:
+            safety_check = getattr(runtime, "hardware_safety_status", None)
+            status = safety_check() if callable(safety_check) else {"ready": False, "reason": "sensor_status_unavailable"}
+        if not status["ready"]:
+            return {
+                "intent": "HARDWARE_INTERLOCK",
+                "spoken_ack": "Movement blocked: live tilt sensing is unavailable or unsafe.",
+                "data": status,
+            }
+
     # 4. Autopilot Engage / Disengage
     if "autopilot" in t:
         if any(k in t for k in ("stop", "off", "disable", "cancel")):

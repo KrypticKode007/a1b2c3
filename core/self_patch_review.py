@@ -3,6 +3,7 @@ import json
 import os
 import re
 import shutil
+import site
 import subprocess
 import sys
 import sysconfig
@@ -191,12 +192,24 @@ class SelfPatchReview:
             raise RuntimeError("Sandboxed tests require a Python base prefix under /usr.")
 
         site_paths = []
+        candidate_paths = []
         for key in ("purelib", "platlib"):
             configured_path = sysconfig.get_path(key)
             if configured_path:
-                site_path = Path(configured_path).resolve()
-                if site_path.is_dir() and site_path not in site_paths:
-                    site_paths.append(site_path)
+                candidate_paths.append(configured_path)
+        user_site = site.getusersitepackages()
+        if isinstance(user_site, str):
+            candidate_paths.append(user_site)
+        else:
+            candidate_paths.extend(user_site)
+        for candidate in candidate_paths:
+            if not candidate:
+                continue
+            site_path = Path(candidate).resolve()
+            if "site-packages" not in site_path.parts and "dist-packages" not in site_path.parts:
+                continue
+            if site_path.is_dir() and site_path not in site_paths:
+                site_paths.append(site_path)
 
         args = [
             prlimit,
