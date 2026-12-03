@@ -3,18 +3,21 @@ name: Auren Unified Formula & Immune CI
 on:
   push:
     branches: [ main ]
+    tags: [ 'v*' ]
   pull_request:
     branches: [ main ]
 
 jobs:
   verify-ecosystem:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-      - run: |
-          pip install -r requirements-dev.txt
-      - run: pytest -v
-      - run: make test
+      - name: Set up sandbox-compatible Python environment
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y python3.12-venv
+          /usr/bin/python3.12 -m venv .venv
+          .venv/bin/python -m pip install -r requirements-dev.txt -r requirements.txt
+          bash scripts/install_git_hooks.sh
+      - name: Run release verification gate
+        run: PATH="$GITHUB_WORKSPACE/.venv/bin:$PATH" make verify-release

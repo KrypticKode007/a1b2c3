@@ -87,6 +87,20 @@ class TestAurenArchitecture(unittest.TestCase):
         win = GlobalWorkspaceBroadcast().compete((dict(module="ethics", safety_override=True), dict(module="audio", novelty=1.0)))
         self.assertEqual(win.get("module"), "ethics")
 
+    def test_object_tracker_matches_each_existing_track_once_per_frame(self):
+        from core.volume1_dsp_control import ObjectPermanenceTracker
+
+        tracker = ObjectPermanenceTracker()
+        tracker.update(((0.0, 0.0, 10.0, 10.0),))
+
+        tracks = tracker.update((
+            (0.0, 0.0, 10.0, 10.0),
+            (2.0, 0.0, 10.0, 10.0),
+        ))
+
+        self.assertEqual(len(tracks), 2)
+        self.assertEqual({track["status"] for track in tracks.values()}, {"VISIBLE"})
+
 
     def test_v5_frontier_engines(self):
         from core.neural_rag import HybridGraphRAGEngine
