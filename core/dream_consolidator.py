@@ -1,3 +1,4 @@
+import contextlib
 import json, sqlite3, subprocess, resource, multiprocessing
 from pathlib import Path
 from datetime import datetime, timezone
@@ -26,7 +27,7 @@ class DreamConsolidator:
         self.base_model = base_model
         self.decay_lambda = decay_lambda
         AUREN_DIR.mkdir(parents=True, exist_ok=True)
-        with sqlite3.connect(DB_PATH) as conn:
+        with contextlib.closing(sqlite3.connect(DB_PATH)) as conn, conn:
             conn.execute("PRAGMA journal_mode=WAL;")
             conn.execute("""
                 CREATE TABLE IF NOT EXISTS episodic_ledger (
@@ -40,7 +41,7 @@ class DreamConsolidator:
         return charging and adenosine >= 0.75
 
     def fetch_salient_episodes(self, limit: int = 32) -> list[dict]:
-        with sqlite3.connect(DB_PATH) as conn:
+        with contextlib.closing(sqlite3.connect(DB_PATH)) as conn, conn:
             conn.row_factory = sqlite3.Row
             rows = conn.execute("""
                 SELECT id, prompt, response, dopamine, cortisol FROM episodic_ledger
@@ -83,7 +84,7 @@ class DreamConsolidator:
         tmp.write_text(json.dumps(candidate, indent=2))
         tmp.replace(WEIGHTS_PATH)
         if episodes:
-            with sqlite3.connect(DB_PATH) as conn:
+            with contextlib.closing(sqlite3.connect(DB_PATH)) as conn, conn:
                 conn.executemany("UPDATE episodic_ledger SET consolidated = 1 WHERE id = ?", [(e["id"],) for e in episodes])
             self.export_ollama_modelfile(episodes)
         return {"status": "consolidated", "episodes": len(episodes), "cycle": candidate["dream_cycles"]}

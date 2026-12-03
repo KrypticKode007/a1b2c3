@@ -629,6 +629,21 @@ class UnifiedAurenSystem:
 
         if hasattr(self, "inner_monologue"):
             self.inner_monologue.stop()
+        for attr in ("memory", "self_model", "actr_memory"):
+            store = getattr(self, attr, None)
+            if store is None:
+                continue
+            if hasattr(store, "close") and callable(store.close):
+                try:
+                    store.close()
+                except Exception:
+                    pass
+            conn = getattr(store, "conn", None) or getattr(store, "_conn", None)
+            if conn is not None and hasattr(conn, "close"):
+                try:
+                    conn.close()
+                except Exception:
+                    pass
         self.db.close()
         self.memory.close()
         self.self_model.close()

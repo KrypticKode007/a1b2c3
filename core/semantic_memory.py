@@ -1,3 +1,4 @@
+import weakref
 import math
 import re
 from collections import Counter
@@ -65,6 +66,7 @@ class HolonomicSQLiteMemory:
         self.context_weight = context_weight
 
         self.conn = sqlite3.connect(str(self.db_path), check_same_thread=False)
+        weakref.finalize(self, self.conn.close)
         self.conn.execute("PRAGMA journal_mode=WAL;")
         self.conn.execute("PRAGMA synchronous=NORMAL;")
         self.conn.execute("PRAGMA temp_store=MEMORY;")

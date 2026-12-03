@@ -1,3 +1,4 @@
+import contextlib
 import sqlite3
 from datetime import datetime, timezone
 from pathlib import Path
@@ -12,7 +13,7 @@ def log_interaction_episode(prompt: str, response: str, utility_score: float = 0
     cortisol = 0.85 if estop_engaged else round(max(0.0, 0.4 - float(utility_score)), 3)
     ts = datetime.now(timezone.utc).isoformat()
 
-    with sqlite3.connect(DB_PATH) as conn:
+    with contextlib.closing(sqlite3.connect(DB_PATH)) as conn, conn:
         conn.execute("PRAGMA journal_mode=WAL;")
         conn.execute("""
             CREATE TABLE IF NOT EXISTS episodic_ledger (

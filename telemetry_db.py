@@ -1,3 +1,4 @@
+import weakref
 import json, sqlite3, time
 from typing import Any, Dict
 
@@ -5,6 +6,7 @@ class TelemetryDB:
     def __init__(self, db_path: str = "auren_telemetry.db"):
         self.db_path = db_path
         self.conn = sqlite3.connect(self.db_path, check_same_thread=False)
+        weakref.finalize(self, self.conn.close)
         self.conn.execute(
             "CREATE TABLE IF NOT EXISTS events ("
             "id INTEGER PRIMARY KEY AUTOINCREMENT, ts REAL, category TEXT, payload TEXT)"
