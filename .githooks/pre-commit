@@ -1,5 +1,12 @@
 #!/usr/bin/env bash
 
+# Automated Zero-Bug Shield gatekeeper before owner approval
+PY_BIN=".venv/bin/python"
+[ -x "$PY_BIN" ] || PY_BIN="python3"
+if [ -f "scripts/bug_shield.py" ]; then
+  "$PY_BIN" scripts/bug_shield.py --with-cpp || exit 1
+fi
+
 set -euo pipefail
 
 sha256() {

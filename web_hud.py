@@ -489,6 +489,47 @@ async function runBugShieldScan() {
 }
 </script>
 
+
+<div id="auren-unified-command-grid" style="max-width:1400px;margin:12px auto;padding:0 12px;display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:12px;align-items:start;"></div>
+<script>
+(function mountUnifiedHudGrid() {
+  const grid = document.getElementById('auren-unified-command-grid');
+  if (!grid) return;
+  const cardIds = [
+    'm9-voice-shield-grid',
+    'm8-ncc-card',
+    'm7-council-card',
+    'm4-live-cards',
+    'm6-thermal-card',
+    'm5-mesh-card'
+  ];
+  cardIds.forEach(id => {
+    const el = document.getElementById(id);
+    if (el) {
+      el.style.marginTop = '0';
+      grid.appendChild(el);
+    }
+  });
+  const anchor = document.body.firstElementChild;
+  if (anchor && anchor.nextSibling) {
+    document.body.insertBefore(grid, anchor.nextSibling);
+  }
+  fetch('/api/voice/history').then(r => r.ok ? r.json() : null).then(d => {
+    const box = document.getElementById('voice-transcript-box');
+    if (box && d && Array.isArray(d.turns) && d.turns.length) {
+      box.innerHTML = '';
+      d.turns.forEach(t => {
+        const line = document.createElement('div');
+        line.style.marginBottom = '4px';
+        line.innerHTML = `<b>${t.speaker}:</b> ${t.text}`;
+        box.appendChild(line);
+      });
+      box.scrollTop = box.scrollHeight;
+    }
+  }).catch(() => {});
+})();
+</script>
+
 </body>
 </html>"""
 
@@ -749,6 +790,32 @@ def create_hud_app(auren_system: Any):
 
 
 
+    @app.get("/api/voice/history")
+
+
+
+
+    async def get_voice_history(limit: int = 20):
+
+
+
+
+        sys_ref = globals().get("_ACTIVE_SYSTEM") or locals().get("system") or locals().get("auren_system")
+
+
+
+
+        vh = getattr(sys_ref, "voice_history", None) if sys_ref is not None else None
+
+
+
+
+        return {"turns": vh.recent_turns(limit=limit) if vh is not None else []}
+
+
+
+
+
     @app.post("/api/voice/turn")
 
 
@@ -786,6 +853,8 @@ def create_hud_app(auren_system: Any):
 
 
                 sys_ref.bus.publish("dialogue.user_voice", "hud_voice", {"text": transcript})
+            if getattr(sys_ref, "voice_history", None) is not None:
+                sys_ref.voice_history.log_turn("You", transcript)
 
 
 
@@ -886,6 +955,8 @@ def create_hud_app(auren_system: Any):
 
 
             sys_ref.bus.publish("dialogue.assistant_voice", "hud_voice", {"text": reply_text})
+        if getattr(sys_ref, "voice_history", None) is not None:
+            sys_ref.voice_history.log_turn("Auren", reply_text)
 
 
 
