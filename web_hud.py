@@ -477,6 +477,141 @@ def create_hud_app(auren_system: Any):
         return m4.get_telemetry_snapshot() if m4 is not None else {"robotics": {"estop_active": True, "mode": "INHIBITED"}, "sensory": {}, "persistence": {}}
 
 
+    @app.get("/favicon.ico")
+
+
+    async def get_favicon():
+
+
+        return HTMLResponse(content="", status_code=204)
+
+
+
+    @app.get("/api/ncc")
+
+
+    async def get_ncc_state():
+
+
+        sys_ref = globals().get("_ACTIVE_SYSTEM") or locals().get("system") or locals().get("auren_system")
+
+
+        m7 = getattr(sys_ref, "m7", None) if sys_ref is not None else None
+
+
+        im = getattr(sys_ref, "inner_monologue", None) if sys_ref is not None else None
+
+
+        tg = getattr(sys_ref, "thermal_guard", None) if sys_ref is not None else None
+
+
+        snap = m7.get_snapshot() if m7 is not None else {}
+
+
+        t_snap = tg.get_snapshot() if tg is not None else {"battery_pct": 100.0, "thermal_status": "NOMINAL"}
+
+
+        return {
+
+
+            "powered": True,
+
+
+            "claustrum_sync": round(snap.get("matrix", {}).get("confidence", 0.85), 4),
+
+
+            "emotion": snap.get("last_appraisal", "Calm Warmth & Presence"),
+
+
+            "affective_matrix": snap.get("matrix", {}),
+
+
+            "council": (snap.get("latest_council") or {}).get("council", {}),
+
+
+            "hardware_vitals": {
+
+
+                "percentage": t_snap.get("battery_pct", 100.0),
+
+
+                "status": t_snap.get("thermal_status", "NOMINAL"),
+
+
+            },
+
+
+            "recent_thoughts": (im.get_snapshot().get("recent_thoughts", []) if im is not None else []),
+
+
+        }
+
+
+
+    @app.websocket("/ws")
+
+
+    async def hud_websocket(websocket: WebSocket):
+
+
+        import asyncio
+
+
+        await websocket.accept()
+
+
+        sys_ref = globals().get("_ACTIVE_SYSTEM") or locals().get("system") or locals().get("auren_system")
+
+
+        try:
+
+
+            while True:
+
+
+                payload = {
+
+
+                    "type": "telemetry_tick",
+
+
+                    "inner": sys_ref.inner_monologue.get_snapshot() if getattr(sys_ref, "inner_monologue", None) else {},
+
+
+                    "robotics": sys_ref.m4.get_telemetry_snapshot() if getattr(sys_ref, "m4", None) else {},
+
+
+                    "mesh": sys_ref.mesh.get_snapshot() if getattr(sys_ref, "mesh", None) else {},
+
+
+                    "thermal": sys_ref.thermal_guard.get_snapshot() if getattr(sys_ref, "thermal_guard", None) else {},
+
+
+                    "m7": sys_ref.m7.get_snapshot() if getattr(sys_ref, "m7", None) else {},
+
+
+                }
+
+
+                await websocket.send_json(payload)
+
+
+                await asyncio.sleep(2.0)
+
+
+        except WebSocketDisconnect:
+
+
+            pass
+
+
+        except Exception:
+
+
+            pass
+
+
+
     @app.get("/api/inner-state")
     async def get_inner_state():
         sys_ref = globals().get("_ACTIVE_SYSTEM") or locals().get("system") or locals().get("auren_system")

@@ -245,6 +245,8 @@ class UnifiedAurenSystem:
         self.thermal_guard.start()
         self.m7 = Milestone7Engine(bus=self.bus, inner_monologue=self.inner_monologue, mesh=self.mesh, m4=getattr(self, "m4", None), thermal_guard=self.thermal_guard)
         self.m4 = Milestone4Coordinator(bus=self.bus, inner_monologue=self.inner_monologue, db_path=os.path.join(os.path.dirname(os.path.abspath(db_path)), "auren_m4_state.db"))
+        if hasattr(self, 'm7'):
+            self.m7.m4 = self.m4
         self._telemetry_buf = []
         self._telemetry_lock = threading.Lock()
         self._db_closed = False
