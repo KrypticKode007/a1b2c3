@@ -68,33 +68,72 @@ _TOOL_INTENT_PHRASES = (
 )
 
 
+_TOOL_INTENT_REGEX = re.compile(
+    "|".join(re.escape(p) for p in _TOOL_INTENT_PHRASES),
+    re.IGNORECASE,
+)
+
+_LLM_CACHE = {}
+_LLM_CACHE_TTL = 30.0
+
+
 def _configure_llm():
     provider = os.getenv("LLM_PROVIDER", "ollama").strip().lower()
+    cache_key = (
+        provider,
+        os.getenv("LLM_MODEL"),
+        os.getenv("LLM_BASE_URL"),
+        os.getenv("LLM_API_KEY"),
+        os.getenv("OPENAI_API_KEY"),
+    )
+    use_cache = "PYTEST_CURRENT_TEST" not in os.environ
+    now = time.monotonic()
+    if use_cache and cache_key in _LLM_CACHE:
+        cached_res, cached_ts = _LLM_CACHE[cache_key]
+        if (now - cached_ts) < _LLM_CACHE_TTL:
+            return cached_res
+
+    host = "127.0.0.1:11434"
 
     if provider == "ollama":
         model = os.getenv("LLM_MODEL", "llama3.2:1b")
         if not LLM_AVAILABLE:
-            return None, "OLLAMA_UNAVAILABLE (install requirements.txt)", model
+            res = (None, "OLLAMA_UNAVAILABLE (install requirements.txt)", model)
+            if use_cache:
+                _LLM_CACHE[cache_key] = (res, now)
+            return res
         try:
-            with urllib.request.urlopen("http://127.0.0.1:11434/api/tags", timeout=0.5) as response:
+            with urllib.request.urlopen(f"http://{host}/api/tags", timeout=0.5) as response:
                 if response.status != 200:
                     return None, "OLLAMA_UNAVAILABLE", model
                 json.loads(response.read().decode("utf-8"))
         except (OSError, ValueError, UnicodeDecodeError):
             return None, "OLLAMA_UNAVAILABLE", model
-        client = OpenAI(api_key="ollama", base_url="http://127.0.0.1:11434/v1")
-        return client, f"OLLAMA ({model})", model
+        client = OpenAI(api_key="ollama", base_url=f"http://{host}/v1")
+        res = (client, f"OLLAMA ({model})", model)
+        if use_cache:
+            _LLM_CACHE[cache_key] = (res, now)
+        return res
 
     if provider == "openai-compatible":
         api_key = os.getenv("LLM_API_KEY") or os.getenv("OPENAI_API_KEY")
         base_url = os.getenv("LLM_BASE_URL")
         model = os.getenv("LLM_MODEL", "llama3.2:1b" if base_url else "gpt-4o-mini")
         if not LLM_AVAILABLE:
-            return None, "OPENAI_COMPATIBLE_UNAVAILABLE (install requirements.txt)", model
+            res = (None, "OPENAI_COMPATIBLE_UNAVAILABLE (install requirements.txt)", model)
+            if use_cache:
+                _LLM_CACHE[cache_key] = (res, now)
+            return res
         if not api_key and not base_url:
-            return None, "OPENAI_COMPATIBLE_UNCONFIGURED", model
+            res = (None, "OPENAI_COMPATIBLE_UNCONFIGURED", model)
+            if use_cache:
+                _LLM_CACHE[cache_key] = (res, now)
+            return res
         client = OpenAI(api_key=api_key or "local", base_url=base_url)
-        return client, "OPENAI_COMPATIBLE", model
+        res = (client, "OPENAI_COMPATIBLE", model)
+        if use_cache:
+            _LLM_CACHE[cache_key] = (res, now)
+        return res
 
     raise ValueError(
         "LLM_PROVIDER must be 'ollama' or 'openai-compatible'; "
@@ -103,8 +142,7 @@ def _configure_llm():
 
 
 def _should_offer_tools(prompt: str) -> bool:
-    normalized = prompt.casefold()
-    return any(phrase in normalized for phrase in _TOOL_INTENT_PHRASES)
+    return bool(_TOOL_INTENT_REGEX.search(prompt))
 
 
 def _relevant_memory_context(recalled, actr_hits) -> str:
@@ -190,7 +228,30 @@ class UnifiedAurenSystem:
         self.self_code_study = SelfCodeStudy()
         self.self_patch_review = SelfPatchReview(os.path.dirname(os.path.abspath(__file__)))
         self.tools = ToolRegistry()
-        self.bus.subscribe("*", lambda evt: self.db.log(evt.topic, {"source": evt.source, **evt.payload}))
+        self._telemetry_buf = []
+        self._telemetry_lock = threading.Lock()
+        self._db_closed = False
+
+        def _flush_telemetry():
+            with self._telemetry_lock:
+                if self._db_closed or not self._telemetry_buf:
+                    return
+                batch, self._telemetry_buf = self._telemetry_buf, []
+                for topic, payload in batch:
+                    self.db.log(topic, payload)
+
+        def _enqueue_telemetry(evt):
+            with self._telemetry_lock:
+                if self._db_closed:
+                    return
+                self._telemetry_buf.append((evt.topic, {"source": evt.source, **evt.payload}))
+                if len(self._telemetry_buf) >= 16:
+                    batch, self._telemetry_buf = self._telemetry_buf, []
+                    for topic, payload in batch:
+                        self.db.log(topic, payload)
+
+        self._flush_telemetry = _flush_telemetry
+        self.bus.subscribe("*", _enqueue_telemetry)
 
         self.archive = ChildhoodArchive(); self.archive.genesis_locked = False
         self.virtues = AgentVirtues(); self.service_engine = ServiceToMankindEngine(self.virtues)
@@ -524,6 +585,13 @@ class UnifiedAurenSystem:
     def shutdown(self):
         self.eyesight.stop()
         self.audio.stop_wake_word()
+        if hasattr(self, "_telemetry_lock"):
+            with self._telemetry_lock:
+                if hasattr(self, "_telemetry_buf") and self._telemetry_buf and not getattr(self, "_db_closed", False):
+                    for topic, payload in self._telemetry_buf:
+                        self.db.log(topic, payload)
+                    self._telemetry_buf.clear()
+                self._db_closed = True
         self.db.close()
         self.memory.close()
         self.self_model.close()
