@@ -179,6 +179,7 @@ from core.thermal_guard import ThermalPowerGuard
 from core.milestone7_engine import Milestone7Engine
 from core.ncc_bridge import NCCEngineBridge
 from core.bug_shield import BugShieldGatekeeper
+from core.code_suite import CodeWithAurenSuite
 from core.voice_history import PersistentVoiceHistory
 from core.memory_engine import SemanticMemoryEngine
 from core.tool_registry import ToolRegistry
@@ -252,6 +253,13 @@ class UnifiedAurenSystem:
         self.ncc = NCCEngineBridge(bus=self.bus)
         self.ncc.query_stimulus('System boot calibration')
         self.m7 = Milestone7Engine(bus=self.bus, inner_monologue=self.inner_monologue, mesh=self.mesh, m4=getattr(self, "m4", None), thermal_guard=self.thermal_guard)
+        self.code_suite = CodeWithAurenSuite(
+            bus=self.bus,
+            ncc=getattr(self, "ncc", None),
+            bug_shield=getattr(self, "bug_shield", None),
+            inner_monologue=getattr(self, "inner_monologue", None),
+            db_path=os.path.join(os.path.dirname(os.path.abspath(db_path)), "auren_code_suite.db"),
+        )
         self.m4 = Milestone4Coordinator(bus=self.bus, inner_monologue=self.inner_monologue, db_path=os.path.join(os.path.dirname(os.path.abspath(db_path)), "auren_m4_state.db"))
         if hasattr(self, 'm7'):
             self.m7.m4 = self.m4
@@ -650,7 +658,7 @@ class UnifiedAurenSystem:
             self.thermal_guard.stop()
         if hasattr(self, "inner_monologue"):
             self.inner_monologue.stop()
-        for attr in ("memory", "self_model", "actr_memory", "m4", "voice_history"):
+        for attr in ("memory", "self_model", "actr_memory", "m4", "voice_history", "code_suite"):
             store = getattr(self, attr, None)
             if store is None:
                 continue
