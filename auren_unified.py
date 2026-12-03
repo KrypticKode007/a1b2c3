@@ -172,6 +172,7 @@ from audio_module import AudioSensoryEngine, StreamingBargeInController, SileroV
 from avatar_module import AurenAvatarEngine
 from telemetry_db import TelemetryDB
 from core.event_bus import EventBus
+from core.inner_monologue import InnerMonologueEngine
 from core.memory_engine import SemanticMemoryEngine
 from core.tool_registry import ToolRegistry
 from web_hud import launch_hud_background
@@ -228,6 +229,11 @@ class UnifiedAurenSystem:
         self.self_code_study = SelfCodeStudy()
         self.self_patch_review = SelfPatchReview(os.path.dirname(os.path.abspath(__file__)))
         self.tools = ToolRegistry()
+        self.inner_monologue = InnerMonologueEngine(
+            bus=self.bus,
+            context_fn=lambda: f"Active system: {getattr(self, 'name', 'Auren')}",
+        )
+        self.inner_monologue.start()
         self._telemetry_buf = []
         self._telemetry_lock = threading.Lock()
         self._db_closed = False
@@ -592,6 +598,8 @@ class UnifiedAurenSystem:
                         self.db.log(topic, payload)
                     self._telemetry_buf.clear()
                 self._db_closed = True
+        if hasattr(self, "inner_monologue"):
+            self.inner_monologue.stop()
         self.db.close()
         self.memory.close()
         self.self_model.close()

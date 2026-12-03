@@ -135,7 +135,7 @@ class InnerMonologueEngine:
             if len(self.history) > self.max_history:
                 self.history = self.history[-self.max_history :]
 
-        self.bus.publish("inner.monologue", entry, source="inner_monologue")
+        self.bus.publish("inner.monologue", "inner_monologue", entry)
         return entry
 
     def _run_loop(self) -> None:

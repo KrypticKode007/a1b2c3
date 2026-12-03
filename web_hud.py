@@ -116,6 +116,23 @@ def create_hud_app(auren_system: Any):
     app = FastAPI(title="Auren v8.0.0 Cognitive Organism HUD")
     license_mgr = LicenseManager()
 
+    @app.get("/api/inner-state")
+    async def get_inner_state():
+        sys_ref = globals().get("_ACTIVE_SYSTEM") or locals().get("system") or locals().get("auren_system")
+        engine = getattr(sys_ref, "inner_monologue", None) if sys_ref is not None else None
+        if engine is not None:
+            return engine.get_snapshot()
+        return {
+            "affective_state": {
+                "curiosity": 0.5,
+                "focus": 0.6,
+                "urgency": 0.15,
+                "cognitive_load": 0.2,
+                "confidence": 0.7,
+            },
+            "recent_thoughts": [],
+        }
+
     @app.get("/")
     def index(): return HTMLResponse(HTML_PAGE)
 
