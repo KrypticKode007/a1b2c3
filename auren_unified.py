@@ -179,6 +179,7 @@ from core.thermal_guard import ThermalPowerGuard
 from core.milestone7_engine import Milestone7Engine
 from core.ncc_bridge import NCCEngineBridge
 from core.bug_shield import BugShieldGatekeeper
+from core.voice_history import PersistentVoiceHistory
 from core.memory_engine import SemanticMemoryEngine
 from core.tool_registry import ToolRegistry
 from web_hud import launch_hud_background
@@ -245,6 +246,7 @@ class UnifiedAurenSystem:
         self.mesh = AndroidMeshBridge(bus=self.bus)
         self.thermal_guard = ThermalPowerGuard(bus=self.bus, inner_monologue=self.inner_monologue)
         self.thermal_guard.start()
+        self.voice_history = PersistentVoiceHistory(bus=self.bus, db_path=os.path.join(os.path.dirname(os.path.abspath(db_path)), "auren_voice_history.db"))
         self.bug_shield = BugShieldGatekeeper(bus=self.bus)
         self.bug_shield.run_full_audit(verify_cpp=False)
         self.ncc = NCCEngineBridge(bus=self.bus)
@@ -648,7 +650,7 @@ class UnifiedAurenSystem:
             self.thermal_guard.stop()
         if hasattr(self, "inner_monologue"):
             self.inner_monologue.stop()
-        for attr in ("memory", "self_model", "actr_memory", "m4"):
+        for attr in ("memory", "self_model", "actr_memory", "m4", "voice_history"):
             store = getattr(self, attr, None)
             if store is None:
                 continue
