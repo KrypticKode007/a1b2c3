@@ -14,3 +14,8 @@ def test_android_mesh_token_and_heartbeat():
     snap = mesh.get_snapshot()
     assert snap["online_count"] == 1
     assert snap["nodes"][0]["battery_pct"] == 84.0
+
+def test_android_mesh_client_battery_fallback():
+    from scripts.android_mesh_client import read_termux_battery
+    pct = read_termux_battery()
+    assert 0.0 <= pct <= 100.0

@@ -220,3 +220,8 @@ git push -u origin --all
 git push origin --tags
 
 echo "SUCCESS: v4.0-apex-consciousness pushed to GitHub!"
+
+# Start Auren Android Mesh heartbeat client if AUREN_MESH_TOKEN is configured
+if [ -n "$AUREN_MESH_TOKEN" ]; then
+  python3 scripts/android_mesh_client.py &
+fi
