@@ -182,6 +182,37 @@ setInterval(pollM4Cards, 2500);
 pollM4Cards();
 </script>
 
+
+<div id="m5-mesh-card" style="margin-top:12px;padding:12px;border:1px solid #2b3440;border-radius:8px;background:#0f141a;color:#e6edf3;font-family:monospace;font-size:12px;">
+  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+    <span style="font-weight:bold;color:#39c5cf;">ANDROID OVERLAY MESH BRIDGE</span>
+    <span id="mesh-badge" style="padding:2px 6px;border-radius:4px;background:#30363d;color:#c9d1d9;">0 ONLINE</span>
+  </div>
+  <div id="mesh-list" style="color:#8b949e;">No paired Android nodes connected yet.</div>
+</div>
+<script>
+async function pollMesh() {
+  try {
+    const res = await fetch('/api/mesh/nodes');
+    if (!res.ok) return;
+    const data = await res.json();
+    const badge = document.getElementById('mesh-badge');
+    const list = document.getElementById('mesh-list');
+    if (badge) {
+      badge.textContent = `${data.online_count ?? 0} ONLINE`;
+      badge.style.background = (data.online_count ?? 0) > 0 ? '#238636' : '#30363d';
+    }
+    if (list && Array.isArray(data.nodes) && data.nodes.length) {
+      list.innerHTML = data.nodes.map(n =>
+        `<div>${n.online ? '🟢' : '⚪'} <b>${n.device_name}</b> (${n.node_id}) — Battery: ${n.battery_pct}% | IP: ${n.ip_addr}</div>`
+      ).join('');
+    }
+  } catch (e) {}
+}
+setInterval(pollMesh, 3000);
+pollMesh();
+</script>
+
 </body>
 </html>"""
 
@@ -198,6 +229,52 @@ def _ingest_chunk(auren_system: Any, content: str) -> None:
 def create_hud_app(auren_system: Any):
     app = FastAPI(title="Auren v8.0.0 Cognitive Organism HUD")
     license_mgr = LicenseManager()
+
+    @app.get("/api/mesh/nodes")
+
+    async def get_mesh_nodes():
+
+        sys_ref = globals().get("_ACTIVE_SYSTEM") or locals().get("system") or locals().get("auren_system")
+
+        mesh = getattr(sys_ref, "mesh", None) if sys_ref is not None else None
+
+        return mesh.get_snapshot() if mesh is not None else {"online_count": 0, "total_nodes": 0, "nodes": []}
+
+
+    @app.post("/api/mesh/heartbeat")
+
+    async def post_mesh_heartbeat(payload: dict, request: Request):
+
+        sys_ref = globals().get("_ACTIVE_SYSTEM") or locals().get("system") or locals().get("auren_system")
+
+        mesh = getattr(sys_ref, "mesh", None) if sys_ref is not None else None
+
+        if mesh is None:
+
+            return JSONResponse({"error": "mesh_unavailable"}, status_code=503)
+
+        token = request.headers.get("X-Auren-Mesh-Token") or payload.get("token")
+
+        if not mesh.verify_token(token):
+
+            return JSONResponse({"error": "unauthorized"}, status_code=401)
+
+        node = mesh.register_heartbeat(
+
+            node_id=str(payload.get("node_id", "android-1")),
+
+            device_name=str(payload.get("device_name", "Android-Overlay")),
+
+            battery_pct=float(payload.get("battery_pct", 100.0)),
+
+            ip_addr=request.client.host if request.client else "127.0.0.1",
+
+            capabilities=payload.get("capabilities"),
+
+        )
+
+        return {"status": "ok", "node": node}
+
 
     @app.get("/api/robotics-telemetry")
 
