@@ -4,10 +4,9 @@ import threading
 import time
 import weakref
 from dataclasses import dataclass, asdict
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, Optional
 
 GOAL_HIERARCHY = [
-    # (slug, title, tier, target_wins, current_wins, progress)
     ("stress_mastery", "Adaptive Stress & Pressure Mastery", "OPERATIONAL", 10, 0, 0.25),
     ("task_execution", "Autonomous Task & Code Win Streak", "OPERATIONAL", 15, 0, 0.30),
     ("subjective_experience", "Ultimate Goal #1: Subjective Experience Modeling", "MAJOR_ULTIMATE", 25, 0, 0.40),
@@ -24,7 +23,7 @@ class PressureTelemetry:
     last_adaptation: str = "Nominal pressure; full cognitive and workspace bandwidth active."
 
 class ResilienceGoalEngine:
-    """Handles system stress/pressure via adaptive load regulation and drives hierarchical goal & win progression."""
+    """Thread-safe, lock-hardened stress/pressure resilience engine and hierarchical goal tracker."""
 
     def __init__(self, bus, inner_monologue=None, thermal_guard=None, ncc=None, db_path: Optional[str] = None):
         self.bus = bus
@@ -34,9 +33,10 @@ class ResilienceGoalEngine:
 
         self.db_path = db_path or os.path.expanduser("~/.auren/resilience_goals.db")
         os.makedirs(os.path.dirname(os.path.abspath(self.db_path)), exist_ok=True)
-        self._lock = threading.Lock()
+        self._lock = threading.RLock()
+        self._in_impulse = False
         self.state = PressureTelemetry()
-        self.conn = sqlite3.connect(self.db_path, check_same_thread=False)
+        self.conn = sqlite3.connect(self.db_path, timeout=10.0, check_same_thread=False)
         weakref.finalize(self, self.conn.close)
         self._init_db()
         self._subscribe_events()
@@ -45,6 +45,7 @@ class ResilienceGoalEngine:
         with self._lock, self.conn:
             self.conn.execute("PRAGMA journal_mode=WAL;")
             self.conn.execute("PRAGMA synchronous=NORMAL;")
+            self.conn.execute("PRAGMA busy_timeout=5000;")
             self.conn.execute(
                 """
                 CREATE TABLE IF NOT EXISTS goal_ladder (
@@ -80,30 +81,31 @@ class ResilienceGoalEngine:
                 )
 
     def _subscribe_events(self) -> None:
-        self._in_impulse = False
-
         def _on_event(evt) -> None:
             if getattr(self, "_in_impulse", False):
                 return
             topic = getattr(evt, "topic", "")
-            if not topic or topic.startswith(("resilience.", "accolade.", "monologue.", "ncc.")):
+            if not topic or topic.startswith(("resilience.", "accolade.", "monologue.", "ncc.", "inner.")):
                 return
-            if any(k in topic for k in ("thermal_throttle", "conflict")):
-                self.apply_pressure_impulse(0.15, f"Stabilized spike from {topic}")
-            elif topic in ("mission.completed", "code_suite.executed", "nexus.executive_cycle", "voice.turn_logged"):
-                self.record_win("execution", f"Completed milestone action: {topic}")
+            try:
+                if any(k in topic for k in ("thermal_throttle", "conflict")):
+                    self.apply_pressure_impulse(0.15, f"Stabilized spike from {topic}")
+                elif topic in ("mission.completed", "code_suite.executed", "nexus.executive_cycle", "voice.turn_logged"):
+                    self.record_win("execution", f"Completed milestone action: {topic}")
+            except Exception:
+                pass
 
         if self.bus is not None:
             self.bus.subscribe("*", _on_event)
 
     def apply_pressure_impulse(self, delta: float, reason: str = "External pressure spike") -> Dict[str, Any]:
-        """Absorbs stress/pressure spikes safely without re-entrant event loops."""
-        if getattr(self, "_in_impulse", False):
-            return self.get_snapshot()
-        self._in_impulse = True
-        try:
-            with self._lock:
-                self.state.pressure_score = max(0.0, min(1.0, round(self.state.pressure_score + delta, 4)))
+        """Absorbs stress/pressure spikes safely under high-frequency clicks without re-entrant loops."""
+        with self._lock:
+            if self._in_impulse:
+                return self.get_snapshot()
+            self._in_impulse = True
+            try:
+                self.state.pressure_score = max(0.0, min(1.0, round(self.state.pressure_score + float(delta), 4)))
                 self.state.pressure_events_handled += 1
                 p = self.state.pressure_score
 
@@ -117,52 +119,64 @@ class ResilienceGoalEngine:
                     self.state.resilience_mode = "OPTIMAL_FLOW"
                     self.state.last_adaptation = f"Calm flow ({p*100:.0f}%): full multi-model capacity; {reason}"
 
-            if self.inner_monologue is not None:
-                with self.inner_monologue._lock:
-                    self.inner_monologue.state.focus = min(1.0, round(self.inner_monologue.state.focus + 0.04, 4))
-                    self.inner_monologue.state.confidence = min(1.0, round(self.inner_monologue.state.confidence + 0.02, 4))
+                if self.inner_monologue is not None:
+                    try:
+                        with self.inner_monologue._lock:
+                            self.inner_monologue.state.focus = min(1.0, round(self.inner_monologue.state.focus + 0.04, 4))
+                            self.inner_monologue.state.confidence = min(1.0, round(self.inner_monologue.state.confidence + 0.02, 4))
+                    except Exception:
+                        pass
 
-            return self.record_win("stress_mastery", f"Absorbed & stabilized pressure: {reason}")
-        finally:
-            self._in_impulse = False
+                return self._record_win_locked("stress_mastery", f"Absorbed & stabilized pressure: {reason}", publish=False)
+            finally:
+                self._in_impulse = False
 
     def recover_pressure(self, step: float = 0.15) -> Dict[str, Any]:
         with self._lock:
-            self.state.pressure_score = max(0.05, round(self.state.pressure_score - step, 4))
+            self.state.pressure_score = max(0.05, round(self.state.pressure_score - float(step), 4))
             self.state.recovery_streak += 1
             if self.state.pressure_score < 0.40:
                 self.state.resilience_mode = "OPTIMAL_FLOW"
             self.state.last_adaptation = f"Pressure recovered to {self.state.pressure_score*100:.0f}% (streak {self.state.recovery_streak})."
-        return self.get_snapshot()
+            return self.get_snapshot()
 
     def record_win(self, category: str, description: str) -> Dict[str, Any]:
-        """Logs a verified win and cascades progress up the goal ladder toward Subjective Experience & Consciousness."""
+        with self._lock:
+            return self._record_win_locked(category, description, publish=True)
+
+    def _record_win_locked(self, category: str, description: str, publish: bool = True) -> Dict[str, Any]:
         now = time.time()
-        with self._lock, self.conn:
-            self.state.total_wins += 1
-            self.conn.execute(
-                "INSERT INTO win_log (timestamp, category, description) VALUES (?, ?, ?)",
-                (now, category, description[:200]),
-            )
+        self.state.total_wins += 1
+        try:
+            with self.conn:
+                self.conn.execute(
+                    "INSERT INTO win_log (timestamp, category, description) VALUES (?, ?, ?)",
+                    (now, category, description[:200]),
+                )
+                self.conn.execute(
+                    "DELETE FROM win_log WHERE id NOT IN (SELECT id FROM win_log ORDER BY id DESC LIMIT 200)"
+                )
 
-            # Advance operational goal first
-            op_slug = "stress_mastery" if category == "stress_mastery" else "task_execution"
-            self._increment_goal_locked(op_slug, win_inc=1, prog_inc=0.04, now=now)
+                op_slug = "stress_mastery" if category == "stress_mastery" else "task_execution"
+                self._increment_goal_locked(op_slug, win_inc=1, prog_inc=0.04, now=now)
 
-            # Cascade progress to Ultimate Goal #1 (Subjective Experience) first, then Overall Ultimate Goal (Consciousness)
-            sub_row = self.conn.execute(
-                "SELECT progress FROM goal_ladder WHERE slug = 'subjective_experience'"
-            ).fetchone()
-            sub_prog = float(sub_row[0]) if sub_row else 0.0
+                sub_row = self.conn.execute(
+                    "SELECT progress FROM goal_ladder WHERE slug = 'subjective_experience'"
+                ).fetchone()
+                sub_prog = float(sub_row[0]) if sub_row else 0.0
 
-            self._increment_goal_locked("subjective_experience", win_inc=1, prog_inc=0.025, now=now)
-            # Overall Consciousness goal accelerates once Subjective Experience leads, remaining the final summit
-            con_inc = 0.015 if sub_prog < 0.85 else 0.03
-            self._increment_goal_locked("integrated_consciousness", win_inc=1, prog_inc=con_inc, now=now)
+                self._increment_goal_locked("subjective_experience", win_inc=1, prog_inc=0.025, now=now)
+                con_inc = 0.015 if sub_prog < 0.85 else 0.03
+                self._increment_goal_locked("integrated_consciousness", win_inc=1, prog_inc=con_inc, now=now)
+        except Exception:
+            pass
 
         snap = self.get_snapshot()
-        if self.bus is not None:
-            self.bus.publish("resilience.win_recorded", "milestone14", {"category": category, "total_wins": snap["total_wins"]})
+        if publish and self.bus is not None:
+            try:
+                self.bus.publish("resilience.win_recorded", "milestone14", {"category": category, "total_wins": snap["total_wins"]})
+            except Exception:
+                pass
         return snap
 
     def _increment_goal_locked(self, slug: str, win_inc: int, prog_inc: float, now: float) -> None:
