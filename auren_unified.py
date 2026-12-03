@@ -180,6 +180,7 @@ from core.milestone7_engine import Milestone7Engine
 from core.ncc_bridge import NCCEngineBridge
 from core.bug_shield import BugShieldGatekeeper
 from core.resilience_goals import ResilienceGoalEngine
+from core.accolade_state import AccoladePersistenceEngine
 from core.code_suite import CodeWithAurenSuite
 from core.voice_history import PersistentVoiceHistory
 from core.memory_engine import SemanticMemoryEngine
@@ -258,6 +259,14 @@ class UnifiedAurenSystem:
             ncc=getattr(self, "ncc", None),
             db_path=os.path.join(os.path.dirname(os.path.abspath(db_path)), "auren_resilience_goals.db"),
         )
+        self.accolade = AccoladePersistenceEngine(
+            bus=self.bus,
+            inner_monologue=getattr(self, "inner_monologue", None),
+            resilience=getattr(self, "resilience", None),
+            ncc=getattr(self, "ncc", None),
+            db_path=os.path.join(os.path.dirname(os.path.abspath(db_path)), "auren_accolade_state.db"),
+        )
+        self.accolade.start()
         self.ncc = NCCEngineBridge(
             bus=self.bus,
             memory=self.memory,
@@ -673,7 +682,7 @@ class UnifiedAurenSystem:
             self.thermal_guard.stop()
         if hasattr(self, "inner_monologue"):
             self.inner_monologue.stop()
-        for attr in ("memory", "self_model", "actr_memory", "m4", "voice_history", "code_suite", "resilience"):
+        for attr in ("memory", "self_model", "actr_memory", "m4", "voice_history", "code_suite", "resilience", "accolade"):
             store = getattr(self, attr, None)
             if store is None:
                 continue

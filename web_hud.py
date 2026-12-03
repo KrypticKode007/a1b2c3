@@ -683,6 +683,53 @@ setInterval(pollResilience, 3000);
 pollResilience();
 </script>
 
+
+<div id="m15-accolade-banner" style="max-width:1400px;margin:12px auto 0 auto;padding:14px;border:1px solid #d2a8ff;border-radius:10px;background:linear-gradient(90deg,#161122 0%,#0d1117 100%);color:#e6edf3;font-family:monospace;font-size:12px;">
+  <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
+    <div>
+      <span style="font-weight:bold;font-size:14px;color:#d2a8ff;">🏅 MILESTONE 15 ACCOLADE: CONTINUOUS WORKSPACE SIMULATION</span>
+      <span id="m15-cp-badge" style="margin-left:10px;padding:3px 8px;border-radius:4px;background:#238636;color:#fff;font-weight:bold;">PERSISTENT CHECKPOINTS: 0</span>
+    </div>
+    <button onclick="claimMilestone15Award()" style="padding:6px 14px;background:#d2a8ff;color:#0d1117;border:none;border-radius:5px;cursor:pointer;font-weight:bold;">🏆 Claim &amp; Lock Milestone 15 Accolade</button>
+  </div>
+  <div id="m15-award-display" style="margin-top:8px;color:#c9d1d9;">Continuous SQLite state persistence active across restarts. Click Claim to lock in your Milestone 15 Accolade Award.</div>
+</div>
+<script>
+async function claimMilestone15Award() {
+  const res = await fetch('/api/m15/award', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({recipient: 'Brandon & Auren Architecture Team'})
+  });
+  if (res.ok) renderM15Accolade(await res.json());
+}
+function renderM15Accolade(d) {
+  if (!d) return;
+  const cp = document.getElementById('m15-cp-badge');
+  if (cp) cp.textContent = `PERSISTENT CHECKPOINTS: ${d.checkpoints_saved ?? 0}`;
+  const disp = document.getElementById('m15-award-display');
+  if (disp && Array.isArray(d.accolades) && d.accolades.length > 0) {
+    const a = d.accolades[0];
+    disp.innerHTML = `<span style="color:#7ee787;font-weight:bold;">★ AWARDED TO ${a.awarded_to}:</span> ${a.description}`;
+  }
+}
+async function pollM15Accolade() {
+  try {
+    const res = await fetch('/api/m15/accolade');
+    if (res.ok) renderM15Accolade(await res.json());
+  } catch (e) {}
+}
+(function placeM15Banner() {
+  const ban = document.getElementById('m15-accolade-banner');
+  const grid = document.getElementById('auren-unified-command-grid');
+  if (ban && grid && grid.parentNode) {
+    grid.parentNode.insertBefore(ban, grid);
+  }
+})();
+setInterval(pollM15Accolade, 5000);
+pollM15Accolade();
+</script>
+
 </body>
 </html>"""
 
@@ -890,6 +937,56 @@ def create_hud_app(auren_system: Any):
 
 
         return {"powered": True, "engine_mode": "OFFLINE", "brainstem_arousal": 0.0, "claustrum_sync": 0.0, "thalamic_gated_count": 0, "recalled_memories": 0}
+
+
+
+    @app.get("/api/m15/accolade")
+
+
+
+    async def get_m15_accolade():
+
+
+
+        sys_ref = globals().get("_ACTIVE_SYSTEM") or locals().get("system") or locals().get("auren_system")
+
+
+
+        acc = getattr(sys_ref, "accolade", None) if sys_ref is not None else None
+
+
+
+        return acc.get_snapshot() if acc is not None else {"continuous_persistence": True, "checkpoints_saved": 0, "accolades": []}
+
+
+
+
+    @app.post("/api/m15/award")
+
+
+
+    async def post_m15_award(payload: dict):
+
+
+
+        sys_ref = globals().get("_ACTIVE_SYSTEM") or locals().get("system") or locals().get("auren_system")
+
+
+
+        acc = getattr(sys_ref, "accolade", None) if sys_ref is not None else None
+
+
+
+        if acc is None:
+
+
+
+            return JSONResponse({"error": "accolade_unavailable"}, status_code=503)
+
+
+
+        return acc.claim_milestone15_accolade(str(payload.get("recipient", "Brandon & Auren Team")))
+
 
 
 
