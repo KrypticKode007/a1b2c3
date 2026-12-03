@@ -30,8 +30,22 @@ def test_visual_target_tracking_steering():
     assert left_target["twist"]["angular_z"] > 0.0  # Turn left (positive yaw)
 
 
-def test_v11_http_endpoints_and_estop(server_runner):
-    rt = AurenRuntime(use_live_sensors=False)
+def test_v11_http_endpoints_and_estop(server_runner, monkeypatch):
+    class FakeSpinalLink:
+        def send_cobs(self, packet):
+            pass
+
+        def trigger_estop(self):
+            pass
+
+    monkeypatch.setattr("core.runtime.read_device_tilt", lambda: {
+        "roll_deg": 0.0,
+        "pitch_deg": 0.0,
+        "sensor_live": 1.0,
+    })
+    monkeypatch.setattr("core.runtime.send_uart_frame", lambda packet, port=None: True)
+    monkeypatch.setattr("core.overlay_bridge.DualSpinalLink", FakeSpinalLink)
+    rt = AurenRuntime(use_live_sensors=True)
     srv = create_server(rt, host="127.0.0.1", port=0)
     port = srv.server_address[1]
     server_runner.start(srv)
@@ -60,9 +74,51 @@ def test_v11_http_endpoints_and_estop(server_runner):
         server_runner.stop(srv)
 
 
-def test_v11_autopilot_toggle_and_cycle(server_runner):
+def test_v11_patrol_blocks_when_live_tilt_is_unavailable(server_runner, monkeypatch):
+    import urllib.error
+
+    monkeypatch.setattr("core.runtime.read_device_tilt", lambda: {
+        "roll_deg": 0.0,
+        "pitch_deg": 0.0,
+        "sensor_live": 0.0,
+    })
+    rt = AurenRuntime(use_live_sensors=True)
+    srv = create_server(rt, host="127.0.0.1", port=0)
+    port = srv.server_address[1]
+    server_runner.start(srv)
+    try:
+        request = urllib.request.Request(
+            f"http://127.0.0.1:{port}/v11/patrol",
+            data=b"{}",
+            headers={"Content-Type": "application/json"},
+            method="POST",
+        )
+        try:
+            urllib.request.urlopen(request, timeout=5)
+            assert False, "Expected missing live sensor to block patrol"
+        except urllib.error.HTTPError as error:
+            assert error.code == 409
+            body = json.loads(error.read().decode())
+            assert body["status"] == "blocked_by_safety_interlock"
+            assert body["reason"] == "tilt_sensor_unavailable"
+    finally:
+        server_runner.stop(srv)
+
+
+def test_v11_autopilot_toggle_and_cycle(server_runner, monkeypatch):
     import time
-    rt = AurenRuntime(use_live_sensors=False)
+
+    class FakeSpinalLink:
+        def send_cobs(self, packet):
+            pass
+
+    monkeypatch.setattr("core.runtime.read_device_tilt", lambda: {
+        "roll_deg": 0.0,
+        "pitch_deg": 0.0,
+        "sensor_live": 1.0,
+    })
+    monkeypatch.setattr("core.overlay_bridge.DualSpinalLink", FakeSpinalLink)
+    rt = AurenRuntime(use_live_sensors=True)
     srv = create_server(rt, host="127.0.0.1", port=0)
     port = srv.server_address[1]
     server_runner.start(srv)

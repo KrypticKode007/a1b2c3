@@ -165,12 +165,23 @@ def test_v10_swarm_sync_and_curiosity():
     assert "target_cell" in frontier and frontier["novelty_score"] > 0.0
 
 
-def test_v10_explore_endpoint_and_estop_guard(server_runner):
+def test_v10_explore_endpoint_and_estop_guard(server_runner, monkeypatch):
     import urllib.request, urllib.error, json, threading
     from core.runtime import AurenRuntime
     from core.overlay_bridge import create_server
 
-    rt = AurenRuntime(use_live_sensors=False)
+    class FakeSpinalLink:
+        def send_cobs(self, packet):
+            pass
+
+    monkeypatch.setattr("core.runtime.read_device_tilt", lambda: {
+        "roll_deg": 0.0,
+        "pitch_deg": 0.0,
+        "sensor_live": 1.0,
+    })
+    monkeypatch.setattr("core.runtime.send_uart_frame", lambda packet, port=None: True)
+    monkeypatch.setattr("core.overlay_bridge.DualSpinalLink", FakeSpinalLink)
+    rt = AurenRuntime(use_live_sensors=True)
     srv = create_server(rt, host="127.0.0.1", port=0)
     port = srv.server_address[1]
     server_runner.start(srv)

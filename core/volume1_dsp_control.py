@@ -88,6 +88,8 @@ class ObjectPermanenceTracker:
         for box in detections:
             best_id, best_score = None, 0.25
             for tid, tr in self.tracks.items():
+                if tid in matched:
+                    continue
                 score = self.iou(tr.get("box"), box)
                 if score > best_score:
                     best_score, best_id = score, tid

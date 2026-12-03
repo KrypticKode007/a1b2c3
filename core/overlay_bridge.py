@@ -91,8 +91,9 @@ async function pollStatus(){
     updateEstopUI(manualEstop);
     const roll = browserTiltActive ? liveRoll : d.tilt.roll_deg;
     const pitch = browserTiltActive ? livePitch : d.tilt.pitch_deg;
+    const interlock = d.physical_output_inhibited ? ` | OUTPUTS INHIBITED: ${d.interlock_reason}` : '';
     document.getElementById('status').innerText =
-      `ONLINE | Roll: ${roll}° Pitch: ${pitch}° | UART: ${d.uart_port}`;
+      `ONLINE | Roll: ${roll}° Pitch: ${pitch}° | UART: ${d.uart_port}${interlock}`;
     const r9 = await fetch('/v9'); const d9 = await r9.json();
     document.getElementById('v9card').innerText =
       `v9.0 ${d9.policy.mode} | Temp: ${d9.policy.vitals.cpu_temp_c}°C | Cortisol: ${d9.policy.cortisol} | Cell: ${d9.place_cell}`;
@@ -168,6 +169,9 @@ async function sendTick(forceForge=false){
     })});
   const d = await r.json();
   updateEstopUI(d.estop_engaged);
+  if(d.physical_output_inhibited){
+    document.getElementById('status').innerText = `OUTPUTS INHIBITED: ${d.interlock_reason}`;
+  }
   document.getElementById('orb').style.transform = `scale(${1 + Math.min(0.25, d.utility_score * 0.2)})`;
   document.getElementById('reply').innerText = d.reply || 'Done.';
   if(speak && !d.tts_spoken && 'speechSynthesis' in window){
@@ -321,15 +325,29 @@ def create_server(runtime: AurenRuntime, host: str = "127.0.0.1", port: int = 87
         def _send_json(self, code: int, data: dict) -> None:
             self._send_bytes(code, json.dumps(data).encode("utf-8"), "application/json")
 
+        def _block_if_hardware_interlocked(self) -> dict | None:
+            status = runtime.hardware_safety_status()
+            if status["ready"]:
+                return None
+            self._send_json(409, {"status": "blocked_by_safety_interlock", **status})
+            return status
+
         def do_GET(self) -> None:
             if self.path == "/":
                 self._send_bytes(200, HUD_HTML.encode("utf-8"), "text/html; charset=utf-8")
             elif self.path == "/status":
+                safety = runtime.hardware_safety_status()
                 self._send_json(200, {
                     "status": "online",
                     "manual_estop": runtime.manual_estop,
                     "uart_port": (find_serial_port() or "none") if runtime.use_live_sensors else "mock",
-                    "tilt": read_device_tilt() if runtime.use_live_sensors else {"roll_deg": 0.0, "pitch_deg": 0.0},
+                    "tilt": {
+                        "roll_deg": safety["roll_deg"],
+                        "pitch_deg": safety["pitch_deg"],
+                        "sensor_live": safety["sensor_live"],
+                    },
+                    "physical_output_inhibited": not safety["ready"],
+                    "interlock_reason": safety["reason"] if not safety["ready"] else None,
                 })
             elif self.path == "/v11":
                 self._send_json(200, {
@@ -380,11 +398,16 @@ def create_server(runtime: AurenRuntime, host: str = "127.0.0.1", port: int = 87
                 if runtime.manual_estop:
                     self._send_json(409, {"status": "blocked_by_estop"})
                     return
+                if self._block_if_hardware_interlocked() is not None:
+                    return
                 link = DualSpinalLink()
                 res = _PATROL_TRACKER.start_autopilot(
                     slam=_SLAM_WATCHDOG,
                     send_cobs_fn=link.send_cobs,
-                    is_estopped_fn=lambda: runtime.manual_estop,
+                    is_estopped_fn=lambda: (
+                        runtime.manual_estop
+                        or not runtime.hardware_safety_status(max_age_sec=0.1)["ready"]
+                    ),
                     policy_fn=lambda: MetabolicGovernor().evaluate_policy(),
                     dream_fn=lambda: DreamConsolidator().run_sleep_cycle(),
                 )
@@ -393,6 +416,8 @@ def create_server(runtime: AurenRuntime, host: str = "127.0.0.1", port: int = 87
             if self.path in ("/v11/patrol", "/v11/track"):
                 if runtime.manual_estop:
                     self._send_json(409, {"status": "blocked_by_estop"})
+                    return
+                if self._block_if_hardware_interlocked() is not None:
                     return
                 length = int(self.headers.get("Content-Length", "0"))
                 raw_b = self.rfile.read(length) if length > 0 else b"{}"
@@ -423,6 +448,8 @@ def create_server(runtime: AurenRuntime, host: str = "127.0.0.1", port: int = 87
                 if runtime.manual_estop:
                     self._send_json(409, {"status": "blocked_by_estop"})
                     return
+                if self._block_if_hardware_interlocked() is not None:
+                    return
                 frontier = _SWARM_ENGINE.plan_curiosity_frontier(_SLAM_WATCHDOG)
                 tw = frontier["suggested_twist"]
                 link = DualSpinalLink()
@@ -447,8 +474,11 @@ def create_server(runtime: AurenRuntime, host: str = "127.0.0.1", port: int = 87
                 if runtime.manual_estop:
                     self._send_json(409, {"status": "blocked_by_estop"})
                     return
+                sensor_status = self._block_if_hardware_interlocked()
+                if sensor_status is not None:
+                    return
                 link = DualSpinalLink()
-                tilt = read_device_tilt() if runtime.use_live_sensors else {"roll_deg": 0.0, "pitch_deg": 0.0}
+                tilt = sensor_status or {"roll_deg": 0.0, "pitch_deg": 0.0}
                 res = MotorBabbler(link.send_cobs, lambda: {"ax": tilt.get("pitch_deg", 0.0) * 0.17, "ay": tilt.get("roll_deg", 0.0) * 0.17, "az": 9.81, "gz": 0.0}).run_babble_sequence()
                 self._send_json(200, res)
                 return
@@ -483,7 +513,9 @@ def create_server(runtime: AurenRuntime, host: str = "127.0.0.1", port: int = 87
                         "reply": intent_res["spoken_ack"],
                         "selected_action": intent_res["intent"],
                         "utility_score": 0.92,
-                        "estop_engaged": runtime.manual_estop,
+                        "estop_engaged": runtime.manual_estop or intent_res["intent"] == "HARDWARE_INTERLOCK",
+                        "physical_output_inhibited": intent_res["intent"] == "HARDWARE_INTERLOCK",
+                        "interlock_reason": intent_res.get("data", {}).get("reason"),
                         "tts_spoken": _speak_android_tts(intent_res["spoken_ack"], bool(payload.get("speak", True))),
                         "ros2_broadcast": False,
                         "uart_packet_hex": "",
@@ -526,7 +558,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--host", default="127.0.0.1")
     parser.add_argument("--port", type=int, default=8765)
-    parser.add_argument("--mock", action="store_true", help="Disable hardware sensor/UART probing")
+    parser.add_argument("--mock", action="store_true", help="Disable live sensors and all physical hardware outputs")
     args = parser.parse_args()
 
     rt = AurenRuntime(enable_voice=True, enable_vision=False, use_live_sensors=not args.mock)

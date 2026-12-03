@@ -1,33 +1,50 @@
-# Commercial Strategy & Positioning: LifeBook Gen-1 (Auren v8.0.0)
+# Auren — current positioning
 
-## 1. Core Value Proposition
-**"Turn any Android phone or Apple Silicon Mac into a sovereign, self-healing AI companion and 50Hz robotics controller—zero cloud fees, zero latency, 100% offline."**
+## Short pitch
 
-Most AI assistants stop working the moment Wi-Fi drops, leak private camera/voice data to cloud APIs, and lack physical hardware safety interlocks. **Auren** runs entirely on edge hardware with deterministic safety cutoffs.
+Auren is an experimental, local-first assistant for people who want to explore
+document workflows, persistent local memory, and small language models on a
+workstation. Its default inference path uses Ollama on the local machine, and
+its experimental tools expose selected memory and camera telemetry for
+inspection. The project is source-available and is not yet a production-ready
+or safety-certified product.
 
----
+## Who it may serve
 
-## 2. Target Buyer Segments
+These are customer hypotheses to validate, not established market findings:
 
-1. **DIY Robotics & Rover Builders (Highest Conversion):** Makers building ESP32, Arduino, STM32, or ROS 2 rovers who want to strap an Android phone onto their chassis for instant CameraX vision, GPS/IMU telemetry, voice control, and a 50Hz COBS UART deadman E-Stop.
-2. **Privacy-First & Offline Field Operators:** Users who want a persistent, voice-enabled AI workstation with local memory (`SQLite WAL`) and offline LLM execution (`Ollama`) that never sends telemetry to external servers.
-3. **Edge-AI & Cognitive Architecture Researchers:** Developers studying Active Inference, Global Workspace attention, and local Hebbian LoRA adaptation on constrained mobile hardware.
+- Developers and technically capable users experimenting with local assistant
+  workflows.
+- Researchers exploring inspectable memory, attention, and model-routing
+  prototypes.
+- Robotics hobbyists who want to study software interfaces in a controlled,
+  supervised test environment.
 
----
+## What is concrete today
 
-## 3. Product Tiers (LemonSqueezy Licensing)
+- A Python workstation assistant with a local Ollama default and SQLite-backed
+  local state.
+- Document ingestion and retrieval features described in the README.
+- Experimental answer-evidence and camera-telemetry observers.
+- Automated Python and C++ checks through `make verify-release`.
 
-| Tier | Price | Included Deliverables |
-| :--- | :--- | :--- |
-| **Community Core (Open-Source)** | **Free** | Core Python runtime (`a1b2c3`), SQLite WAL memory, and Termux setup scripts. |
-| **Auren Pro — Maker Edition** | **\$49** *(One-time)* | Pre-built signed **Android Floating Overlay APK** (`CameraX + FLIP + SNAP + E-STOP`), `Termux:Boot` auto-start suite, ROS 2 UDP bridge, and priority updates. |
-| **Auren Lab / Fleet License** | **\$199 / yr** | Full 10-repository organism bundle (`Golden-Agent` DAG planner, `Hidden-Robotics` StrongBox interlocks, `PatchPilot` auto-healing) + commercial deployment rights for up to 5 robots. |
+The macOS workstation is the first supported milestone described by the
+project. Linux is experimental; Android output is a debug candidate. Robotics
+and actuation require separate device-level and supervised hardware testing.
 
----
+## Claims we do not make
 
-## 4. 60-Second Demo Video Storyboard (For GitHub & Social Launch)
-* **0:00–0:10 (Hook):** Show the floating Auren 3D head hovering over another Android app with zero internet connection (Airplane Mode enabled).
-* **0:10–0:25 (Live Eyes & Voice):** Tap **`SNAP`** / **`FLIP`** on the overlay bar—Auren sees an object via CameraX and speaks its observation out loud via native Android TTS.
-* **0:25–0:40 (Self-Coding & Somatic Awareness):** Run `python3 scripts/live_hardware_demo.py` in split-screen Termux showing live battery/thermal mood, 64D latent fusion, and Hebbian weight updates.
-* **0:40–0:55 (The Kill-Switch Proof):** Tilt the phone past **35°** (or tap the red **`E-STOP`** button on the overlay) and show the 50Hz UART watchdog instantly zeroing motor velocity.
-* **0:55–1:00 (Call to Action):** Link directly to the **v8.0.0 GitHub Release** and **Auren Pro** checkout.
+Auren does not guarantee that all data remains local under every configuration,
+that generated answers are correct, or that the system is secure, conscious,
+self-healing, or safe for physical control. Users can explicitly configure
+hosted-compatible inference; they should review provider settings and the
+security documentation before using sensitive information. Software tests do
+not certify hardware behavior.
+
+## Next commercial proof points
+
+Validate a specific customer problem, run an opt-in usability pilot, measure
+reliability on supported workstation configurations, establish support costs,
+and publish clear license and packaging terms before making a paid-product
+claim. See [BUSINESS_OVERVIEW.md](BUSINESS_OVERVIEW.md),
+[PRICING.md](PRICING.md), and [RELEASE_VERIFICATION.md](RELEASE_VERIFICATION.md).

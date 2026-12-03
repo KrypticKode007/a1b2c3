@@ -1,5 +1,7 @@
 import json
+import math
 import pathlib
+import threading
 import time
 from typing import Any, Dict, List
 
@@ -41,18 +43,85 @@ class AurenRuntime:
         self.forge = CapabilityForge()
         self.memories = load_temporal_ledger()
         self.last_ros2_packet: Dict[str, Any] = {}
+        self._tilt_status_lock = threading.Lock()
+        self._tilt_status_cache: Dict[str, Any] | None = None
+        self._tilt_status_checked_at = 0.0
+
+    def hardware_safety_status(self, max_age_sec: float = 0.0) -> Dict[str, Any]:
+        if not self.use_live_sensors:
+            return {
+                "ready": False,
+                "sensor_live": False,
+                "reason": "live_sensors_disabled",
+                "roll_deg": 0.0,
+                "pitch_deg": 0.0,
+            }
+
+        with self._tilt_status_lock:
+            now = time.monotonic()
+            if (
+                max_age_sec > 0.0
+                and self._tilt_status_cache is not None
+                and now - self._tilt_status_checked_at <= max_age_sec
+            ):
+                return dict(self._tilt_status_cache)
+
+            reading = read_device_tilt()
+            try:
+                roll = float(reading["roll_deg"])
+                pitch = float(reading["pitch_deg"])
+                sensor_live = reading.get("sensor_live") == 1.0 and math.isfinite(roll) and math.isfinite(pitch)
+            except (KeyError, TypeError, ValueError):
+                roll, pitch, sensor_live = 0.0, 0.0, False
+
+            if not sensor_live:
+                status = {
+                    "ready": False,
+                    "sensor_live": False,
+                    "reason": "tilt_sensor_unavailable",
+                    "roll_deg": 0.0,
+                    "pitch_deg": 0.0,
+                }
+            elif max(abs(roll), abs(pitch)) > self.nervous_system.formula.max_tilt:
+                status = {
+                    "ready": False,
+                    "sensor_live": True,
+                    "reason": "tilt_limit_exceeded",
+                    "roll_deg": roll,
+                    "pitch_deg": pitch,
+                }
+            else:
+                status = {
+                    "ready": True,
+                    "sensor_live": True,
+                    "reason": None,
+                    "roll_deg": roll,
+                    "pitch_deg": pitch,
+                }
+
+            self._tilt_status_cache = status
+            self._tilt_status_checked_at = time.monotonic()
+            return dict(status)
 
     def set_manual_estop(self, engaged: bool) -> Dict[str, Any]:
         self.manual_estop = bool(engaged)
         pkt = build_motor_packet([], True) if self.manual_estop else build_motor_packet([], False)
-        if self.manual_estop:
+        if self.manual_estop and self.use_live_sensors:
             send_uart_frame(pkt)
         return {"manual_estop": self.manual_estop, "uart_packet_hex": pkt.hex()}
 
     def process_cycle(self, payload: Dict[str, Any]) -> Dict[str, Any]:
         obs = dict(payload)
-        if self.use_live_sensors and "roll_deg" not in obs and "pitch_deg" not in obs:
-            obs.update(read_device_tilt())
+        sensor_status = self.hardware_safety_status()
+        sensor_fault = self.use_live_sensors and not sensor_status["sensor_live"]
+        hardware_interlock = self.use_live_sensors and not sensor_status["ready"]
+        physical_output_inhibited = not self.use_live_sensors or hardware_interlock
+        if self.use_live_sensors:
+            obs["roll_deg"] = sensor_status["roll_deg"]
+            obs["pitch_deg"] = sensor_status["pitch_deg"]
+        else:
+            obs.setdefault("roll_deg", 0.0)
+            obs.setdefault("pitch_deg", 0.0)
 
         text = str(obs.get("text", "")).strip()
         actions = obs.get("actions", [
@@ -74,20 +143,25 @@ class AurenRuntime:
         state = self.nervous_system.tick(obs, actions, ranked_memories, jit_forge_callback=jit_cb)
         top_mem_texts = [m.get("text", "") for m in state.active_memories]
 
-        estop_active = bool(state.estop_engaged or self.manual_estop)
+        estop_active = bool(state.estop_engaged or self.manual_estop or hardware_interlock)
         safe_cmd = list(0.0 for _ in state.actuator_command) if estop_active else state.actuator_command
 
-        uart_port = find_serial_port()
-        uart_pkt = build_motor_packet(safe_cmd, estop_active)
-        uart_sent = send_uart_frame(uart_pkt, port=uart_port) if (safe_cmd or estop_active) else False
+        uart_port = find_serial_port() if self.use_live_sensors else None
+        packet_estop = estop_active or not self.use_live_sensors
+        uart_pkt = build_motor_packet(safe_cmd, packet_estop)
+        uart_sent = (
+            send_uart_frame(uart_pkt, port=uart_port)
+            if self.use_live_sensors and (safe_cmd or estop_active)
+            else False
+        )
 
         ros2_env = format_ros2_twist_envelope(
-            safe_cmd, estop_active, float(obs.get("roll_deg", 0.0)), float(obs.get("pitch_deg", 0.0))
+            safe_cmd, packet_estop, float(obs.get("roll_deg", 0.0)), float(obs.get("pitch_deg", 0.0))
         )
         self.last_ros2_packet = ros2_env
-        ros2_sent = broadcast_ros2_udp(ros2_env)
+        ros2_sent = broadcast_ros2_udp(ros2_env) if self.use_live_sensors else False
 
-        if estop_active:
+        if state.estop_engaged or self.manual_estop:
             reply = "Safety interlock engaged. Actuators locked."
         elif any(k in text.lower() for k in ("look", "camera", "see", "vision snapshot")):
             vis = run_vision_scan(text or "Describe what you see.")
@@ -99,14 +173,20 @@ class AurenRuntime:
             if text:
                 self.memories.append({"text": text, "timestamps": [time.time()], "associative_weights": [0.35]})
                 save_temporal_ledger(self.memories)
+        if sensor_fault:
+            reply = f"Tilt sensor unavailable; physical outputs inhibited. {reply}"
 
         speak_flag = bool(obs.get("speak", self.enable_voice))
         tts_spoken = speak_text(reply) if speak_flag else False
 
         return {
-            "health_ok": state.health_ok,
+            "health_ok": state.health_ok and not sensor_fault,
             "estop_engaged": estop_active,
             "manual_estop": self.manual_estop,
+            "sensor_live": sensor_status["sensor_live"],
+            "sensor_fault": sensor_fault,
+            "physical_output_inhibited": physical_output_inhibited,
+            "interlock_reason": sensor_status["reason"] if physical_output_inhibited else None,
             "selected_action": state.selected_action,
             "utility_score": round(state.utility_score, 4),
             "roll_deg": obs.get("roll_deg", 0.0),

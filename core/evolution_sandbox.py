@@ -25,7 +25,7 @@ class EvolutionaryTuningSandbox:
         """Runs pytest evolution gates before committing candidate parameter updates."""
         try:
             res = subprocess.run(
-                [sys.executable, "-m", "pytest", "-q", "tests/test_evolution_gate.py"],
+                [sys.executable, "-m", "pytest", "-q", "tests/test_evolution_sandbox.py"],
                 capture_output=True,
                 text=True,
                 timeout=30,
