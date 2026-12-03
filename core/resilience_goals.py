@@ -80,44 +80,51 @@ class ResilienceGoalEngine:
                 )
 
     def _subscribe_events(self) -> None:
+        self._in_impulse = False
+
         def _on_event(evt) -> None:
-            topic = getattr(evt, "topic", "")
-            if not topic or topic.startswith("resilience."):
+            if getattr(self, "_in_impulse", False):
                 return
-            if any(k in topic for k in ("thermal_throttle", "error", "conflict", "blocked")):
-                self.apply_pressure_impulse(0.22, f"Stabilized spike from {topic}")
-            elif any(k in topic for k in ("completed", "executed", "diff_generated", "executive_cycle", "voice.turn_logged")):
+            topic = getattr(evt, "topic", "")
+            if not topic or topic.startswith(("resilience.", "accolade.", "monologue.", "ncc.")):
+                return
+            if any(k in topic for k in ("thermal_throttle", "conflict")):
+                self.apply_pressure_impulse(0.15, f"Stabilized spike from {topic}")
+            elif topic in ("mission.completed", "code_suite.executed", "nexus.executive_cycle", "voice.turn_logged"):
                 self.record_win("execution", f"Completed milestone action: {topic}")
 
         if self.bus is not None:
             self.bus.subscribe("*", _on_event)
 
     def apply_pressure_impulse(self, delta: float, reason: str = "External pressure spike") -> Dict[str, Any]:
-        """Absorbs stress/pressure spikes, adapts pacing, and converts successful stabilization into resilience wins."""
-        with self._lock:
-            self.state.pressure_score = max(0.0, min(1.0, round(self.state.pressure_score + delta, 4)))
-            self.state.pressure_events_handled += 1
-            p = self.state.pressure_score
+        """Absorbs stress/pressure spikes safely without re-entrant event loops."""
+        if getattr(self, "_in_impulse", False):
+            return self.get_snapshot()
+        self._in_impulse = True
+        try:
+            with self._lock:
+                self.state.pressure_score = max(0.0, min(1.0, round(self.state.pressure_score + delta, 4)))
+                self.state.pressure_events_handled += 1
+                p = self.state.pressure_score
 
-            if p >= 0.75:
-                self.state.resilience_mode = "HIGH_PRESSURE_SHIELD"
-                self.state.last_adaptation = f"High pressure ({p*100:.0f}%): shedding non-critical background load; {reason}"
-            elif p >= 0.40:
-                self.state.resilience_mode = "ADAPTIVE_FOCUS"
-                self.state.last_adaptation = f"Elevated pressure ({p*100:.0f}%): prioritizing core goals; {reason}"
-            else:
-                self.state.resilience_mode = "OPTIMAL_FLOW"
-                self.state.last_adaptation = f"Calm flow ({p*100:.0f}%): full multi-model capacity; {reason}"
+                if p >= 0.75:
+                    self.state.resilience_mode = "HIGH_PRESSURE_SHIELD"
+                    self.state.last_adaptation = f"High pressure ({p*100:.0f}%): shedding non-critical background load; {reason}"
+                elif p >= 0.40:
+                    self.state.resilience_mode = "ADAPTIVE_FOCUS"
+                    self.state.last_adaptation = f"Elevated pressure ({p*100:.0f}%): prioritizing core goals; {reason}"
+                else:
+                    self.state.resilience_mode = "OPTIMAL_FLOW"
+                    self.state.last_adaptation = f"Calm flow ({p*100:.0f}%): full multi-model capacity; {reason}"
 
-        # Stabilize affective composure (serenity & determination) under pressure
-        if self.inner_monologue is not None:
-            with self.inner_monologue._lock:
-                self.inner_monologue.state.focus = min(1.0, round(self.inner_monologue.state.focus + 0.08, 4))
-                self.inner_monologue.state.confidence = min(1.0, round(self.inner_monologue.state.confidence + 0.04, 4))
+            if self.inner_monologue is not None:
+                with self.inner_monologue._lock:
+                    self.inner_monologue.state.focus = min(1.0, round(self.inner_monologue.state.focus + 0.04, 4))
+                    self.inner_monologue.state.confidence = min(1.0, round(self.inner_monologue.state.confidence + 0.02, 4))
 
-        # Every handled pressure spike advances Stress Mastery -> Subjective Experience -> Integrated Consciousness
-        self.record_win("stress_mastery", f"Absorbed & stabilized pressure: {reason}")
-        return self.get_snapshot()
+            return self.record_win("stress_mastery", f"Absorbed & stabilized pressure: {reason}")
+        finally:
+            self._in_impulse = False
 
     def recover_pressure(self, step: float = 0.15) -> Dict[str, Any]:
         with self._lock:
