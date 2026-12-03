@@ -544,6 +544,7 @@ async function runBugShieldScan() {
       <select id="cs-mode-select" style="padding:4px 6px;background:#161b22;color:#79c0ff;border:1px solid #30363d;border-radius:4px;font-family:monospace;font-size:12px;">
         <option value="ask">Ask / Code Gen</option>
         <option value="python">Run Python</option>
+        <option value="diff">Unified Diff Patch</option>
         <option value="audit">BugShield Audit</option>
       </select>
     </div>
@@ -608,6 +609,78 @@ async function pollCodeSuite() {
 })();
 setInterval(pollCodeSuite, 4000);
 pollCodeSuite();
+</script>
+
+
+<div id="m14-resilience-card" style="margin-top:12px;padding:12px;border:1px solid #d29922;border-radius:8px;background:#0d1117;color:#e6edf3;font-family:monospace;font-size:12px;">
+  <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:8px;">
+    <span style="font-weight:bold;color:#f0883e;">🏆 MILESTONE 14: STRESS RESILIENCE &amp; ULTIMATE GOAL LADDER</span>
+    <div>
+      <span id="rg-mode-badge" style="padding:2px 6px;border-radius:4px;background:#238636;color:#fff;font-weight:bold;">OPTIMAL_FLOW</span>
+      <span id="rg-wins-badge" style="margin-left:6px;padding:2px 6px;border-radius:4px;background:#1f6feb;color:#fff;font-weight:bold;">0 WINS</span>
+    </div>
+  </div>
+  <div id="rg-adaptation-line" style="color:#8b949e;margin-bottom:8px;">Nominal pressure; full cognitive and workspace bandwidth active.</div>
+  <div id="rg-goal-ladder" style="display:flex;flex-direction:column;gap:6px;margin-bottom:10px;"></div>
+  <div style="display:flex;gap:8px;flex-wrap:wrap;">
+    <button onclick="triggerResilienceAction('impulse')" style="padding:5px 10px;background:#d29922;color:#0d1117;font-weight:bold;border:none;border-radius:4px;cursor:pointer;">🔥 Simulate High Pressure</button>
+    <button onclick="triggerResilienceAction('recover')" style="padding:5px 10px;background:#238636;color:#fff;font-weight:bold;border:none;border-radius:4px;cursor:pointer;">🌿 Stabilize &amp; Recover</button>
+    <button onclick="triggerResilienceAction('win')" style="padding:5px 10px;background:#8957e5;color:#fff;font-weight:bold;border:none;border-radius:4px;cursor:pointer;">⭐ Record Goal Win</button>
+  </div>
+</div>
+<script>
+async function triggerResilienceAction(action) {
+  const res = await fetch('/api/resilience/stress-test', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({action})
+  });
+  if (res.ok) renderResilienceData(await res.json());
+}
+function renderResilienceData(d) {
+  if (!d) return;
+  const mb = document.getElementById('rg-mode-badge');
+  if (mb) {
+    mb.textContent = `${d.resilience_mode || 'OPTIMAL_FLOW'} (${(Number(d.pressure_score ?? 0)*100).toFixed(0)}%)`;
+    mb.style.background = (d.pressure_score ?? 0) >= 0.75 ? '#da3633' : ((d.pressure_score ?? 0) >= 0.40 ? '#d29922' : '#238636');
+  }
+  const wb = document.getElementById('rg-wins-badge');
+  if (wb) wb.textContent = `${d.total_wins ?? 0} WINS`;
+  const al = document.getElementById('rg-adaptation-line');
+  if (al && d.last_adaptation) al.textContent = d.last_adaptation;
+  const gl = document.getElementById('rg-goal-ladder');
+  if (gl && Array.isArray(d.goals)) {
+    gl.innerHTML = d.goals.map(g => {
+      const pct = (Number(g.progress ?? 0) * 100).toFixed(1);
+      const color = g.slug === 'integrated_consciousness' ? '#d2a8ff' : (g.slug === 'subjective_experience' ? '#58a6ff' : '#7ee787');
+      return `<div style="background:#161b22;padding:6px 8px;border-radius:4px;border:1px solid #21262d;">
+        <div style="display:flex;justify-content:space-between;margin-bottom:4px;">
+          <span style="color:${color};font-weight:bold;">${g.title}</span>
+          <span>${pct}% (${g.current_wins} wins)</span>
+        </div>
+        <div style="height:6px;background:#21262d;border-radius:3px;overflow:hidden;">
+          <div style="width:${pct}%;height:100%;background:${color};"></div>
+        </div>
+      </div>`;
+    }).join('');
+  }
+}
+async function pollResilience() {
+  try {
+    const res = await fetch('/api/resilience/state');
+    if (res.ok) renderResilienceData(await res.json());
+  } catch (e) {}
+}
+(function mountResilienceCard() {
+  const card = document.getElementById('m14-resilience-card');
+  const grid = document.getElementById('auren-unified-command-grid');
+  if (card && grid) {
+    card.style.marginTop = '0';
+    grid.insertBefore(card, grid.firstChild);
+  }
+})();
+setInterval(pollResilience, 3000);
+pollResilience();
 </script>
 
 </body>
@@ -817,6 +890,76 @@ def create_hud_app(auren_system: Any):
 
 
         return {"powered": True, "engine_mode": "OFFLINE", "brainstem_arousal": 0.0, "claustrum_sync": 0.0, "thalamic_gated_count": 0, "recalled_memories": 0}
+
+
+
+    @app.get("/api/resilience/state")
+
+
+
+    async def get_resilience_state():
+
+
+
+        sys_ref = globals().get("_ACTIVE_SYSTEM") or locals().get("system") or locals().get("auren_system")
+
+
+
+        rg = getattr(sys_ref, "resilience", None) if sys_ref is not None else None
+
+
+
+        return rg.get_snapshot() if rg is not None else {"pressure_score": 0.15, "resilience_mode": "OPTIMAL_FLOW", "goals": []}
+
+
+
+
+    @app.post("/api/resilience/stress-test")
+
+
+
+    async def post_resilience_stress_test(payload: dict):
+
+
+
+        sys_ref = globals().get("_ACTIVE_SYSTEM") or locals().get("system") or locals().get("auren_system")
+
+
+
+        rg = getattr(sys_ref, "resilience", None) if sys_ref is not None else None
+
+
+
+        if rg is None:
+
+
+
+            return JSONResponse({"error": "resilience_unavailable"}, status_code=503)
+
+
+
+        action = str(payload.get("action", "impulse"))
+
+
+
+        if action == "recover":
+
+
+
+            return rg.recover_pressure(0.20)
+
+
+
+        if action == "win":
+
+
+
+            return rg.record_win("execution", str(payload.get("note", "Manual HUD goal victory")))
+
+
+
+        return rg.apply_pressure_impulse(float(payload.get("delta", 0.30)), str(payload.get("reason", "HUD stress simulation")))
+
 
 
 

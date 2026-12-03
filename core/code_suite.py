@@ -1,3 +1,4 @@
+import difflib
 import json
 import os
 import socket
@@ -6,7 +7,9 @@ import subprocess
 import threading
 import time
 import urllib.request
+import uuid
 import weakref
+from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 DEFAULT_MODELS = [
@@ -23,13 +26,17 @@ DEFAULT_GOALS = [
 ]
 
 class CodeWithAurenSuite:
-    """Multi-model coding terminal, bounded command runner, and persistent goal tracker."""
+    """Multi-model coding terminal, unified diff patch builder, bounded runner, and persistent goal tracker."""
 
     def __init__(self, bus=None, ncc=None, bug_shield=None, inner_monologue=None, db_path: Optional[str] = None):
         self.bus = bus
         self.ncc = ncc
         self.bug_shield = bug_shield
         self.inner_monologue = inner_monologue
+
+        self.repo_root = Path(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))).resolve()
+        self.patch_dir = Path(os.path.expanduser("~/.auren/patches"))
+        self.patch_dir.mkdir(parents=True, exist_ok=True)
 
         self.db_path = db_path or os.path.expanduser("~/.auren/code_suite.db")
         os.makedirs(os.path.dirname(os.path.abspath(self.db_path)), exist_ok=True)
@@ -108,7 +115,7 @@ class CodeWithAurenSuite:
         try:
             payload = json.dumps({
                 "model": model,
-                "prompt": f"You are Auren, a helpful local coding assistant. Be concise and accurate.\nUser: {prompt}",
+                "prompt": prompt,
                 "stream": False,
             }).encode("utf-8")
             req = urllib.request.Request(
@@ -117,11 +124,85 @@ class CodeWithAurenSuite:
                 headers={"Content-Type": "application/json"},
                 method="POST",
             )
-            with urllib.request.urlopen(req, timeout=8.0) as resp:
+            with urllib.request.urlopen(req, timeout=10.0) as resp:
                 data = json.loads(resp.read().decode("utf-8"))
                 return str(data.get("response", "")).strip() or None
         except Exception:
             return None
+
+    def generate_unified_diff(self, spec: str, model: Optional[str] = None) -> Dict[str, Any]:
+        """Builds a verified unified diff patch for a repository file without auto-modifying the working tree."""
+        chosen_model = self.set_model(model) if model else self.active_model
+        if "::" in spec:
+            rel_path_raw, instruction = [s.strip() for s in spec.split("::", 1)]
+        else:
+            parts = spec.strip().split(None, 1)
+            rel_path_raw = parts[0] if parts else ""
+            instruction = parts[1] if len(parts) > 1 else "Add documentation header comment"
+
+        target = (self.repo_root / rel_path_raw).resolve()
+        if not str(target).startswith(str(self.repo_root)) or not target.is_file():
+            return {
+                "status": "INVALID_PATH",
+                "output": f"Target file '{rel_path_raw}' must be an existing repo file (format: path/file.py :: change).",
+            }
+
+        rel_str = str(target.relative_to(self.repo_root))
+        original_text = target.read_text(encoding="utf-8")
+        proposed_text: Optional[str] = None
+
+        if chosen_model != "ncc-cpp11-local":
+            llm_prompt = (
+                f"Return ONLY the complete updated file for '{rel_str}' implementing: {instruction}\n"
+                f"Do not include markdown fences or commentary.\n\nORIGINAL FILE:\n{original_text[:6000]}"
+            )
+            candidate = self._query_ollama(chosen_model, llm_prompt)
+            if candidate:
+                lines = candidate.splitlines()
+                if lines and lines[0].startswith("```"):
+                    lines = lines[1:]
+                if lines and lines[-1].startswith("```"):
+                    lines = lines[:-1]
+                proposed_text = "\n".join(lines) + ("\n" if original_text.endswith("\n") else "")
+
+        if not proposed_text or proposed_text == original_text:
+            comment_prefix = "#" if rel_str.endswith((".py", ".sh")) else "//"
+            header = f"{comment_prefix} [Auren Patch Proposal]: {instruction}\n"
+            proposed_text = header + original_text
+
+        if self.bug_shield is not None and rel_str.endswith(".py"):
+            issues = self.bug_shield.inspect_source_text(rel_str, proposed_text)
+            if issues:
+                return {
+                    "status": "BLOCKED_BUG_SHIELD",
+                    "output": f"Proposed diff blocked by BugShield: {issues[0]['rule']} - {issues[0]['detail']}",
+                }
+
+        diff_lines = list(
+            difflib.unified_diff(
+                original_text.splitlines(keepends=True),
+                proposed_text.splitlines(keepends=True),
+                fromfile=f"a/{rel_str}",
+                tofile=f"b/{rel_str}",
+            )
+        )
+        diff_text = "".join(diff_lines)
+        patch_id = uuid.uuid4().hex[:10]
+        patch_file = self.patch_dir / f"patch_{patch_id}.diff"
+        patch_file.write_text(diff_text, encoding="utf-8")
+
+        self.advance_goal("craft", 0.03)
+        if self.bus is not None:
+            self.bus.publish("code_suite.diff_generated", "code_suite", {"patch_id": patch_id, "file": rel_str})
+
+        return {
+            "status": "ok",
+            "patch_id": patch_id,
+            "patch_path": str(patch_file),
+            "file": rel_str,
+            "diff": diff_text,
+            "output": f"Saved reviewable patch {patch_file} (apply with: git apply {patch_file})\n\n{diff_text}",
+        }
 
     def run_terminal_command(self, command: str, mode: str = "ask", model: Optional[str] = None) -> Dict[str, Any]:
         clean = str(command or "").strip()
@@ -129,14 +210,15 @@ class CodeWithAurenSuite:
             return {"status": "empty", "output": ""}
 
         chosen_model = self.set_model(model) if model else self.active_model
-        repo_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-        py_bin = os.path.join(repo_root, ".venv", "bin", "python")
+        py_bin = str(self.repo_root / ".venv" / "bin" / "python")
         if not os.path.exists(py_bin):
             py_bin = "python3"
 
         output = ""
-        if mode == "python":
-            # Run bounded Python snippet in a separate subprocess without eval/exec in host
+        if mode == "diff":
+            res = self.generate_unified_diff(clean, model=chosen_model)
+            output = res.get("output", "")
+        elif mode == "python":
             if self.bug_shield is not None:
                 issues = self.bug_shield.inspect_source_text("terminal_snippet.py", clean)
                 if issues:
@@ -144,7 +226,7 @@ class CodeWithAurenSuite:
             try:
                 proc = subprocess.run(
                     [py_bin, "-c", clean],
-                    cwd=repo_root,
+                    cwd=str(self.repo_root),
                     capture_output=True,
                     text=True,
                     timeout=5.0,
@@ -161,9 +243,11 @@ class CodeWithAurenSuite:
             else:
                 output = "BugShield unavailable."
         else:
-            # Multi-model coding/assistant prompt
             if chosen_model != "ncc-cpp11-local":
-                output = self._query_ollama(chosen_model, clean) or ""
+                output = self._query_ollama(
+                    chosen_model,
+                    f"You are Auren, a helpful local coding assistant. Be concise and accurate.\nUser: {clean}",
+                ) or ""
             if not output and self.ncc is not None:
                 ncc_res = self.ncc.query_stimulus(clean)
                 output = f"[{chosen_model} -> NCC Local] {ncc_res.get('reply', '')}"
@@ -191,25 +275,20 @@ class CodeWithAurenSuite:
 
     def get_snapshot(self) -> Dict[str, Any]:
         with self._lock:
-            goals = [
-                {"slug": r[0], "title": r[1], "progress": r[2]}
-                for r in self.conn.execute("SELECT slug, title, progress FROM persistent_goals ORDER BY slug ASC").fetchall()
-            ]
+            goal_rows = self.conn.execute("SELECT slug, title, progress FROM persistent_goals ORDER BY slug ASC").fetchall()
+            goals = [{"slug": slug, "title": title, "progress": prog} for slug, title, prog in goal_rows]
+            hist_rows = self.conn.execute(
+                "SELECT id, timestamp, model, mode, prompt, output FROM terminal_history ORDER BY id DESC LIMIT 12"
+            ).fetchall()
             history = [
-                {"id": r[0], "timestamp": r[1], "model": r[2], "mode": r[3], "prompt": r[4], "output": r[5]}
-                for r in self.conn.execute(
-                    "SELECT id, timestamp, model, mode, prompt, output FROM terminal_history ORDER BY id DESC LIMIT 12"
-                ).fetchall()
+                {"id": hid, "timestamp": ts, "model": mod, "mode": md, "prompt": pr, "output": out}
+                for hid, ts, mod, md, pr, out in hist_rows
             ]
             return {
                 "active_model": self.active_model,
                 "available_models": list(self.available_models),
                 "goals": goals,
                 "history": list(reversed(history)),
-                "subjective_frame": {
-                    "mode": "simulated_internal_telemetry",
-                    "note": "Programmed software telemetry and human-aligned goal tracking.",
-                },
             }
 
     def close(self) -> None:
