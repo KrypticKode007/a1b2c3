@@ -242,6 +242,64 @@ setInterval(pollThermal, 3000);
 pollThermal();
 </script>
 
+
+<div id="m7-council-card" style="margin-top:12px;padding:12px;border:1px solid #2b3440;border-radius:8px;background:#0f141a;color:#e6edf3;font-family:monospace;font-size:12px;">
+  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+    <span style="font-weight:bold;color:#d2a8ff;">8-AXIS AFFECTIVE MATRIX &amp; 4-VOICE COUNCIL</span>
+    <span id="m7-mission-badge" style="padding:2px 6px;border-radius:4px;background:#1f6feb;color:#fff;">0 MISSIONS</span>
+  </div>
+  <div id="m7-matrix-grid" style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:8px;"></div>
+  <div id="m7-appraisal" style="color:#79c0ff;margin-bottom:6px;">Appraisal: Baseline homeostatic equilibrium.</div>
+  <div id="m7-council-lines" style="color:#8b949e;line-height:1.5;">Waiting for council reflection trace...</div>
+  <div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap;">
+    <button onclick="sendTestAndroidPush()" style="padding:4px 10px;background:#238636;color:#fff;border:none;border-radius:4px;cursor:pointer;">Push Android Alert</button>
+    <button onclick="queueTestMission()" style="padding:4px 10px;background:#1f6feb;color:#fff;border:none;border-radius:4px;cursor:pointer;">Schedule Safe Mission</button>
+  </div>
+</div>
+<script>
+async function sendTestAndroidPush() {
+  await fetch('/api/mesh/dispatch', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({title: 'Auren Workstation', body: 'Status check from macOS HUD', speak: true})
+  });
+  pollM7();
+}
+async function queueTestMission() {
+  await fetch('/api/missions', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({name: 'Perimeter Telemetry Check', action: 'verify_sensors', execute_now: true})
+  });
+  pollM7();
+}
+async function pollM7() {
+  try {
+    const res = await fetch('/api/m7/state');
+    if (!res.ok) return;
+    const d = await res.json();
+    const grid = document.getElementById('m7-matrix-grid');
+    if (grid && d.matrix) {
+      grid.innerHTML = Object.entries(d.matrix).map(([k, v]) =>
+        `<div style="background:#161b22;padding:4px 6px;border-radius:4px;">${k}: <b>${(v*100).toFixed(0)}%</b></div>`
+      ).join('');
+    }
+    const appEl = document.getElementById('m7-appraisal');
+    if (appEl && d.last_appraisal) appEl.textContent = `Appraisal: ${d.last_appraisal}`;
+    const cEl = document.getElementById('m7-council-lines');
+    if (cEl && d.latest_council && d.latest_council.council) {
+      cEl.innerHTML = Object.entries(d.latest_council.council).map(([voice, line]) =>
+        `<div><b>[${voice}]</b> ${line}</div>`
+      ).join('');
+    }
+    const mb = document.getElementById('m7-mission-badge');
+    if (mb && Array.isArray(d.missions)) mb.textContent = `${d.missions.length} MISSIONS`;
+  } catch (e) {}
+}
+setInterval(pollM7, 3000);
+pollM7();
+</script>
+
 </body>
 </html>"""
 
@@ -258,6 +316,94 @@ def _ingest_chunk(auren_system: Any, content: str) -> None:
 def create_hud_app(auren_system: Any):
     app = FastAPI(title="Auren v8.0.0 Cognitive Organism HUD")
     license_mgr = LicenseManager()
+
+    @app.get("/api/m7/state")
+
+    async def get_m7_state():
+
+        sys_ref = globals().get("_ACTIVE_SYSTEM") or locals().get("system") or locals().get("auren_system")
+
+        m7 = getattr(sys_ref, "m7", None) if sys_ref is not None else None
+
+        return m7.get_snapshot() if m7 is not None else {"matrix": {}, "last_appraisal": "", "missions": []}
+
+
+    @app.post("/api/mesh/dispatch")
+
+    async def post_mesh_dispatch(payload: dict):
+
+        sys_ref = globals().get("_ACTIVE_SYSTEM") or locals().get("system") or locals().get("auren_system")
+
+        m7 = getattr(sys_ref, "m7", None) if sys_ref is not None else None
+
+        if m7 is None:
+
+            return JSONResponse({"error": "m7_unavailable"}, status_code=503)
+
+        msg = m7.queue_android_push(
+
+            title=str(payload.get("title", "Auren Alert")),
+
+            body=str(payload.get("body", "")),
+
+            node_id=str(payload.get("node_id", "*")),
+
+            priority=str(payload.get("priority", "normal")),
+
+            speak=bool(payload.get("speak", False)),
+
+        )
+
+        return {"status": "queued", "message": msg}
+
+
+    @app.get("/api/mesh/pull/{node_id}")
+
+    async def pull_mesh_messages(node_id: str, request: Request):
+
+        sys_ref = globals().get("_ACTIVE_SYSTEM") or locals().get("system") or locals().get("auren_system")
+
+        mesh = getattr(sys_ref, "mesh", None) if sys_ref is not None else None
+
+        m7 = getattr(sys_ref, "m7", None) if sys_ref is not None else None
+
+        if mesh is None or m7 is None:
+
+            return JSONResponse({"error": "mesh_unavailable"}, status_code=503)
+
+        if not mesh.verify_token(request.headers.get("X-Auren-Mesh-Token")):
+
+            return JSONResponse({"error": "unauthorized"}, status_code=401)
+
+        return {"messages": m7.pull_android_pushes(node_id)}
+
+
+    @app.post("/api/missions")
+
+    async def create_and_run_mission(payload: dict):
+
+        sys_ref = globals().get("_ACTIVE_SYSTEM") or locals().get("system") or locals().get("auren_system")
+
+        m7 = getattr(sys_ref, "m7", None) if sys_ref is not None else None
+
+        if m7 is None:
+
+            return JSONResponse({"error": "m7_unavailable"}, status_code=503)
+
+        mission = m7.schedule_mission(
+
+            name=str(payload.get("name", "Autonomous Check")),
+
+            action=str(payload.get("action", "status_scan")),
+
+            target_node=str(payload.get("target_node", "local")),
+
+        )
+
+        exec_res = m7.run_next_mission() if payload.get("execute_now") else None
+
+        return {"mission": mission, "execution": exec_res}
+
 
     @app.get("/api/thermal-power")
 
@@ -329,6 +475,141 @@ def create_hud_app(auren_system: Any):
         m4 = getattr(sys_ref, "m4", None) if sys_ref is not None else None
 
         return m4.get_telemetry_snapshot() if m4 is not None else {"robotics": {"estop_active": True, "mode": "INHIBITED"}, "sensory": {}, "persistence": {}}
+
+
+    @app.get("/favicon.ico")
+
+
+    async def get_favicon():
+
+
+        return HTMLResponse(content="", status_code=204)
+
+
+
+    @app.get("/api/ncc")
+
+
+    async def get_ncc_state():
+
+
+        sys_ref = globals().get("_ACTIVE_SYSTEM") or locals().get("system") or locals().get("auren_system")
+
+
+        m7 = getattr(sys_ref, "m7", None) if sys_ref is not None else None
+
+
+        im = getattr(sys_ref, "inner_monologue", None) if sys_ref is not None else None
+
+
+        tg = getattr(sys_ref, "thermal_guard", None) if sys_ref is not None else None
+
+
+        snap = m7.get_snapshot() if m7 is not None else {}
+
+
+        t_snap = tg.get_snapshot() if tg is not None else {"battery_pct": 100.0, "thermal_status": "NOMINAL"}
+
+
+        return {
+
+
+            "powered": True,
+
+
+            "claustrum_sync": round(snap.get("matrix", {}).get("confidence", 0.85), 4),
+
+
+            "emotion": snap.get("last_appraisal", "Calm Warmth & Presence"),
+
+
+            "affective_matrix": snap.get("matrix", {}),
+
+
+            "council": (snap.get("latest_council") or {}).get("council", {}),
+
+
+            "hardware_vitals": {
+
+
+                "percentage": t_snap.get("battery_pct", 100.0),
+
+
+                "status": t_snap.get("thermal_status", "NOMINAL"),
+
+
+            },
+
+
+            "recent_thoughts": (im.get_snapshot().get("recent_thoughts", []) if im is not None else []),
+
+
+        }
+
+
+
+    @app.websocket("/ws")
+
+
+    async def hud_websocket(websocket: WebSocket):
+
+
+        import asyncio
+
+
+        await websocket.accept()
+
+
+        sys_ref = globals().get("_ACTIVE_SYSTEM") or locals().get("system") or locals().get("auren_system")
+
+
+        try:
+
+
+            while True:
+
+
+                payload = {
+
+
+                    "type": "telemetry_tick",
+
+
+                    "inner": sys_ref.inner_monologue.get_snapshot() if getattr(sys_ref, "inner_monologue", None) else {},
+
+
+                    "robotics": sys_ref.m4.get_telemetry_snapshot() if getattr(sys_ref, "m4", None) else {},
+
+
+                    "mesh": sys_ref.mesh.get_snapshot() if getattr(sys_ref, "mesh", None) else {},
+
+
+                    "thermal": sys_ref.thermal_guard.get_snapshot() if getattr(sys_ref, "thermal_guard", None) else {},
+
+
+                    "m7": sys_ref.m7.get_snapshot() if getattr(sys_ref, "m7", None) else {},
+
+
+                }
+
+
+                await websocket.send_json(payload)
+
+
+                await asyncio.sleep(2.0)
+
+
+        except WebSocketDisconnect:
+
+
+            pass
+
+
+        except Exception:
+
+
+            pass
+
 
 
     @app.get("/api/inner-state")
