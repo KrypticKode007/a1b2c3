@@ -12,5 +12,5 @@ test: all
 	./tests/test_ncc_engine
 
 verify-release:
-	python3 -m pytest -q
+	$(if $(wildcard .venv/bin/python),.venv/bin/python,python3) -m pytest -q
 	$(MAKE) test
