@@ -99,6 +99,36 @@ setInterval(async () => {
   }
 </script>
 
+
+<div id="inner-monologue-panel" style="margin-top:16px;padding:12px;border:1px solid #2b3440;border-radius:8px;background:#0f141a;color:#e6edf3;font-family:monospace;font-size:12px;">
+  <div style="font-weight:bold;margin-bottom:8px;color:#58a6ff;">INNER MONOLOGUE & AFFECTIVE STATE</div>
+  <div id="affect-bars" style="display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin-bottom:10px;"></div>
+  <div id="thought-stream" style="max-height:140px;overflow-y:auto;border-top:1px solid #21262d;padding-top:8px;color:#8b949e;">Waiting for background reflection...</div>
+</div>
+<script>
+async function pollInnerState() {
+  try {
+    const res = await fetch('/api/inner-state');
+    if (!res.ok) return;
+    const data = await res.json();
+    const bars = document.getElementById('affect-bars');
+    const stream = document.getElementById('thought-stream');
+    if (bars && data.affective_state) {
+      bars.innerHTML = Object.entries(data.affective_state).map(([k, v]) =>
+        `<div><div>${k}: ${(v * 100).toFixed(0)}%</div><div style="background:#21262d;height:6px;border-radius:3px;"><div style="background:#3fb950;width:${(v*100).toFixed(0)}%;height:6px;border-radius:3px;"></div></div></div>`
+      ).join('');
+    }
+    if (stream && Array.isArray(data.recent_thoughts) && data.recent_thoughts.length) {
+      stream.innerHTML = data.recent_thoughts.slice().reverse().map(t =>
+        `<div style="margin-bottom:4px;">[${new Date(t.timestamp * 1000).toLocaleTimeString()}] ${t.thought}</div>`
+      ).join('');
+    }
+  } catch (e) {}
+}
+setInterval(pollInnerState, 3000);
+pollInnerState();
+</script>
+
 </body>
 </html>"""
 

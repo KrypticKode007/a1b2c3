@@ -231,7 +231,9 @@ class UnifiedAurenSystem:
         self.tools = ToolRegistry()
         self.inner_monologue = InnerMonologueEngine(
             bus=self.bus,
-            context_fn=lambda: f"Active system: {getattr(self, 'name', 'Auren')}",
+            llm_fn=self._monologue_llm,
+            context_fn=self._monologue_context,
+            interval_sec=20.0,
         )
         self.inner_monologue.start()
         self._telemetry_buf = []
@@ -598,6 +600,33 @@ class UnifiedAurenSystem:
                         self.db.log(topic, payload)
                     self._telemetry_buf.clear()
                 self._db_closed = True
+    def _monologue_context(self) -> str:
+        goals = []
+        try:
+            if hasattr(self, "self_model") and hasattr(self.self_model, "list_goals"):
+                goals = [str(g) for g in self.self_model.list_goals()[:3]]
+        except Exception:
+            pass
+        return f"Agent={getattr(self, 'name', 'Auren')} | Goals={'; '.join(goals) or 'maintain local readiness'}"
+
+    def _monologue_llm(self, prompt: str) -> str:
+        client, _, model = _configure_llm()
+        if client is None:
+            return ""
+        try:
+            resp = client.chat.completions.create(
+                model=model,
+                messages=[
+                    {"role": "system", "content": "You are Auren's background reflection process. Output one concise internal thought under 25 words."},
+                    {"role": "user", "content": prompt},
+                ],
+                max_tokens=48,
+                temperature=0.4,
+            )
+            return (resp.choices[0].message.content or "").strip()
+        except Exception:
+            return ""
+
         if hasattr(self, "inner_monologue"):
             self.inner_monologue.stop()
         self.db.close()
