@@ -175,6 +175,7 @@ from core.event_bus import EventBus
 from core.inner_monologue import InnerMonologueEngine
 from core.milestone4_engine import Milestone4Coordinator
 from core.android_mesh import AndroidMeshBridge
+from core.thermal_guard import ThermalPowerGuard
 from core.memory_engine import SemanticMemoryEngine
 from core.tool_registry import ToolRegistry
 from web_hud import launch_hud_background
@@ -239,6 +240,8 @@ class UnifiedAurenSystem:
         )
         self.inner_monologue.start()
         self.mesh = AndroidMeshBridge(bus=self.bus)
+        self.thermal_guard = ThermalPowerGuard(bus=self.bus, inner_monologue=self.inner_monologue)
+        self.thermal_guard.start()
         self.m4 = Milestone4Coordinator(bus=self.bus, inner_monologue=self.inner_monologue, db_path=os.path.join(os.path.dirname(os.path.abspath(db_path)), "auren_m4_state.db"))
         self._telemetry_buf = []
         self._telemetry_lock = threading.Lock()
@@ -631,6 +634,8 @@ class UnifiedAurenSystem:
         except Exception:
             return ""
 
+        if hasattr(self, "thermal_guard"):
+            self.thermal_guard.stop()
         if hasattr(self, "inner_monologue"):
             self.inner_monologue.stop()
         for attr in ("memory", "self_model", "actr_memory", "m4"):
