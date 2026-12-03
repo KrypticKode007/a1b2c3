@@ -530,6 +530,86 @@ async function runBugShieldScan() {
 })();
 </script>
 
+
+<div id="m12-code-suite-card" style="margin-top:12px;padding:12px;border:1px solid #30363d;border-radius:8px;background:#0d1117;color:#e6edf3;font-family:monospace;font-size:12px;">
+  <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:8px;">
+    <span style="font-weight:bold;color:#7ee787;">💻 CODE WITH AUREN — MULTI-MODEL TERMINAL &amp; GOAL SUITE</span>
+    <div style="display:flex;gap:6px;align-items:center;">
+      <select id="cs-model-select" style="padding:4px 6px;background:#161b22;color:#e6edf3;border:1px solid #30363d;border-radius:4px;font-family:monospace;font-size:12px;">
+        <option value="qwen2.5-coder:3b">qwen2.5-coder:3b</option>
+        <option value="llama3.2:3b">llama3.2:3b</option>
+        <option value="llama3.2:1b">llama3.2:1b</option>
+        <option value="ncc-cpp11-local">ncc-cpp11-local</option>
+      </select>
+      <select id="cs-mode-select" style="padding:4px 6px;background:#161b22;color:#79c0ff;border:1px solid #30363d;border-radius:4px;font-family:monospace;font-size:12px;">
+        <option value="ask">Ask / Code Gen</option>
+        <option value="python">Run Python</option>
+        <option value="audit">BugShield Audit</option>
+      </select>
+    </div>
+  </div>
+  <div id="cs-goals-row" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:6px;margin-bottom:8px;"></div>
+  <div id="cs-terminal-log" style="height:130px;overflow-y:auto;background:#010409;border:1px solid #21262d;padding:8px;border-radius:6px;margin-bottom:8px;color:#c9d1d9;white-space:pre-wrap;">Auren Multi-Model Terminal ready. Select a model and enter a prompt or Python expression.</div>
+  <div style="display:flex;gap:8px;">
+    <input id="cs-cmd-input" type="text" placeholder="Ask Auren to write code, or run Python..." onkeydown="if(event.key==='Enter')runCodeSuiteCmd()" style="flex:1;padding:6px 8px;background:#161b22;border:1px solid #30363d;border-radius:4px;color:#e6edf3;font-family:monospace;font-size:12px;" />
+    <button onclick="runCodeSuiteCmd()" style="padding:6px 14px;background:#238636;color:#fff;font-weight:bold;border:none;border-radius:4px;cursor:pointer;">Execute</button>
+  </div>
+</div>
+<script>
+async function runCodeSuiteCmd() {
+  const inp = document.getElementById('cs-cmd-input');
+  const mod = document.getElementById('cs-model-select');
+  const mode = document.getElementById('cs-mode-select');
+  const log = document.getElementById('cs-terminal-log');
+  const cmd = inp ? inp.value.trim() : '';
+  if (!cmd && (!mode || mode.value !== 'audit')) return;
+  if (inp) inp.value = '';
+  if (log) log.textContent += `
+> [${mod ? mod.value : ''}] (${mode ? mode.value : 'ask'}) ${cmd || 'audit'}
+`;
+  const res = await fetch('/api/code-suite/exec', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({command: cmd || 'audit', mode: mode ? mode.value : 'ask', model: mod ? mod.value : null})
+  });
+  if (res.ok) {
+    const d = await res.json();
+    if (log) {
+      log.textContent += `${d.output}
+`;
+      log.scrollTop = log.scrollHeight;
+    }
+    pollCodeSuite();
+  }
+}
+async function pollCodeSuite() {
+  try {
+    const res = await fetch('/api/code-suite/state');
+    if (!res.ok) return;
+    const d = await res.json();
+    const gRow = document.getElementById('cs-goals-row');
+    if (gRow && Array.isArray(d.goals)) {
+      gRow.innerHTML = d.goals.map(g =>
+        `<div style="background:#161b22;padding:5px 8px;border-radius:4px;border:1px solid #21262d;">
+          <div style="color:#8b949e;font-size:11px;">${g.title}</div>
+          <div style="color:#7ee787;font-weight:bold;">${(Number(g.progress)*100).toFixed(1)}%</div>
+        </div>`
+      ).join('');
+    }
+  } catch (e) {}
+}
+(function mountCodeSuiteCard() {
+  const card = document.getElementById('m12-code-suite-card');
+  const grid = document.getElementById('auren-unified-command-grid');
+  if (card && grid) {
+    card.style.marginTop = '0';
+    grid.insertBefore(card, grid.firstChild);
+  }
+})();
+setInterval(pollCodeSuite, 4000);
+pollCodeSuite();
+</script>
+
 </body>
 </html>"""
 
@@ -737,6 +817,72 @@ def create_hud_app(auren_system: Any):
 
 
         return {"powered": True, "engine_mode": "OFFLINE", "brainstem_arousal": 0.0, "claustrum_sync": 0.0, "thalamic_gated_count": 0, "recalled_memories": 0}
+
+
+
+    @app.get("/api/code-suite/state")
+
+
+
+    async def get_code_suite_state():
+
+
+
+        sys_ref = globals().get("_ACTIVE_SYSTEM") or locals().get("system") or locals().get("auren_system")
+
+
+
+        cs = getattr(sys_ref, "code_suite", None) if sys_ref is not None else None
+
+
+
+        return cs.get_snapshot() if cs is not None else {"active_model": "qwen2.5-coder:3b", "goals": [], "history": []}
+
+
+
+
+    @app.post("/api/code-suite/exec")
+
+
+
+    async def post_code_suite_exec(payload: dict):
+
+
+
+        sys_ref = globals().get("_ACTIVE_SYSTEM") or locals().get("system") or locals().get("auren_system")
+
+
+
+        cs = getattr(sys_ref, "code_suite", None) if sys_ref is not None else None
+
+
+
+        if cs is None:
+
+
+
+            return JSONResponse({"error": "code_suite_unavailable"}, status_code=503)
+
+
+
+        return cs.run_terminal_command(
+
+
+
+            command=str(payload.get("command", "")),
+
+
+
+            mode=str(payload.get("mode", "ask")),
+
+
+
+            model=payload.get("model"),
+
+
+
+        )
+
 
 
 
