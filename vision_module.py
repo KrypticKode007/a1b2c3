@@ -68,7 +68,7 @@ class ContinuousEyesightEngine:
                 faces = face_cascade.detectMultiScale(gray, 1.15, 5, minSize=(40, 40))
                 eyes_total = 0; primary_box = None
                 if len(faces) > 0:
-                    x, y, w, h = [int(v) for v in faces]
+                    x, y, w, h = (int(v) for v in faces[0].reshape(-1)[:4])
                     primary_box = (x, y, w, h)
                     eyes_total = len(eye_cascade.detectMultiScale(gray[y:y+h, x:x+w], 1.1, 4))
                 now = time.time()
