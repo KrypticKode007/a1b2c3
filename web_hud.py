@@ -213,6 +213,35 @@ setInterval(pollMesh, 3000);
 pollMesh();
 </script>
 
+
+<div id="m6-thermal-card" style="margin-top:12px;padding:12px;border:1px solid #2b3440;border-radius:8px;background:#0f141a;color:#e6edf3;font-family:monospace;font-size:12px;">
+  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+    <span style="font-weight:bold;color:#ff7b72;">THERMAL &amp; ANTI-SHUTDOWN GUARD</span>
+    <span id="thermal-badge" style="padding:2px 6px;border-radius:4px;background:#238636;color:#fff;font-weight:bold;">NOMINAL</span>
+  </div>
+  <div id="thermal-vitals" style="color:#c9d1d9;">CPU Load: 0.00 | Battery: 100% (AC) | Sleep Guard: ACTIVE</div>
+</div>
+<script>
+async function pollThermal() {
+  try {
+    const res = await fetch('/api/thermal-power');
+    if (!res.ok) return;
+    const d = await res.json();
+    const badge = document.getElementById('thermal-badge');
+    const vitals = document.getElementById('thermal-vitals');
+    if (badge) {
+      badge.textContent = d.thermal_status || 'NOMINAL';
+      badge.style.background = d.throttled ? '#da3633' : '#238636';
+    }
+    if (vitals) {
+      vitals.textContent = `CPU Load: ${(d.load_1m ?? 0).toFixed(2)} | Battery: ${(d.battery_pct ?? 100).toFixed(0)}% (${d.on_ac_power ? 'AC' : 'BATT'}) | Sleep Guard: ${d.sleep_inhibited ? 'ACTIVE' : 'STANDBY'}`;
+    }
+  } catch (e) {}
+}
+setInterval(pollThermal, 3000);
+pollThermal();
+</script>
+
 </body>
 </html>"""
 
@@ -229,6 +258,21 @@ def _ingest_chunk(auren_system: Any, content: str) -> None:
 def create_hud_app(auren_system: Any):
     app = FastAPI(title="Auren v8.0.0 Cognitive Organism HUD")
     license_mgr = LicenseManager()
+
+    @app.get("/api/thermal-power")
+
+    async def get_thermal_power():
+
+        sys_ref = globals().get("_ACTIVE_SYSTEM") or locals().get("system") or locals().get("auren_system")
+
+        tg = getattr(sys_ref, "thermal_guard", None) if sys_ref is not None else None
+
+        if tg is not None:
+
+            return tg.get_snapshot()
+
+        return {"thermal_status": "NOMINAL", "load_1m": 0.0, "battery_pct": 100.0, "on_ac_power": True, "throttled": False, "sleep_inhibited": False}
+
 
     @app.get("/api/mesh/nodes")
 
