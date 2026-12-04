@@ -730,6 +730,131 @@ setInterval(pollM15Accolade, 5000);
 pollM15Accolade();
 </script>
 
+
+<div id="m11-omni-nexus-bar" style="max-width:1400px;margin:12px auto 0 auto;padding:14px;border:1px solid #388bfd;border-radius:10px;background:linear-gradient(90deg,#0d1117 0%,#161b22 100%);color:#e6edf3;font-family:monospace;font-size:12px;">
+  <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
+    <div>
+      <span style="font-weight:bold;font-size:14px;color:#58a6ff;">🌌 OMNI-NEXUS COMMAND &amp; PHONE GESTURE BRIDGE</span>
+      <span id="nexus-synergy-badge" style="margin-left:10px;padding:3px 8px;border-radius:4px;background:#238636;color:#fff;font-weight:bold;">SYNERGY: 92.0%</span>
+      <span id="nexus-adb-badge" style="margin-left:6px;padding:3px 8px;border-radius:4px;background:#30363d;color:#c9d1d9;">PHONE: CHECKING</span>
+    </div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;">
+      <button onclick="triggerAdbAutoLink()" style="padding:6px 12px;background:#1f6feb;color:#fff;border:none;border-radius:5px;cursor:pointer;font-weight:bold;">📱 Auto-Connect Phone</button>
+      <button onclick="triggerExecutiveCycle()" style="padding:6px 12px;background:#8957e5;color:#fff;border:none;border-radius:5px;cursor:pointer;font-weight:bold;">⚡ Full Checkup</button>
+      <button onclick="triggerDailyBriefing()" style="padding:6px 12px;background:#238636;color:#fff;border:none;border-radius:5px;cursor:pointer;font-weight:bold;">📋 Daily Briefing</button>
+      <a href="/phone-pad" target="_blank" style="padding:6px 12px;background:#30363d;color:#58a6ff;text-decoration:none;border-radius:5px;font-weight:bold;">📲 Open Phone Touch Pad</a>
+    </div>
+  </div>
+  <div id="nexus-summary-line" style="margin-top:8px;color:#8b949e;">Omni-Nexus standing by for closed-loop execution.</div>
+  <div style="margin-top:10px;padding-top:10px;border-top:1px solid #21262d;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
+    <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+      <span style="color:#f0883e;font-weight:bold;">📱 PHONE TOUCH ROBOT PAD:</span>
+      <button onmousedown="sendRobotGesture('slide_up',0.6)" onmouseup="sendRobotGesture('release',0)" style="padding:4px 10px;background:#21262d;color:#e6edf3;border:1px solid #30363d;border-radius:4px;cursor:pointer;">⬆️ Slide Up (Forward)</button>
+      <button onmousedown="sendRobotGesture('slide_down',0.6)" onmouseup="sendRobotGesture('release',0)" style="padding:4px 10px;background:#21262d;color:#e6edf3;border:1px solid #30363d;border-radius:4px;cursor:pointer;">⬇️ Slide Down (Reverse)</button>
+      <button onclick="sendRobotGesture('tap_once',0)" style="padding:4px 10px;background:#21262d;color:#e6edf3;border:1px solid #30363d;border-radius:4px;cursor:pointer;">👆 Tap 1x (Turn Left)</button>
+      <button onclick="sendRobotGesture('tap_twice',0)" style="padding:4px 10px;background:#21262d;color:#e6edf3;border:1px solid #30363d;border-radius:4px;cursor:pointer;">✌️ Tap 2x (Turn Right)</button>
+      <button onclick="armVirtualRobotics(true)" style="padding:4px 10px;background:#238636;color:#fff;font-weight:bold;border:none;border-radius:4px;cursor:pointer;">✅ Arm Virtual Sensors</button>
+      <button onclick="sendRobotGesture('estop',0)" style="padding:4px 10px;background:#da3633;color:#fff;font-weight:bold;border:none;border-radius:4px;cursor:pointer;">🛑 E-STOP</button>
+    </div>
+    <div id="nexus-gesture-status" style="color:#79c0ff;">Gesture State: STOP (0.00)</div>
+  </div>
+</div>
+<script>
+async function armVirtualRobotics(armed) {
+  const st = document.getElementById('nexus-gesture-status');
+  const res = await fetch('/api/robotics/arm-sim', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({armed})
+  });
+  if (res.ok) {
+    const d = await res.json();
+    if (st) st.textContent = `Robotics Mode: ${d.mode || 'ACTIVE_READY'} (Virtual Sensors Armed)`;
+  }
+}
+async function triggerAdbAutoLink() {
+  const sum = document.getElementById('nexus-summary-line');
+  if (sum) sum.textContent = 'Scanning USB/ADB connection and linking phone...';
+  const res = await fetch('/api/m11/adb-link', {method: 'POST'});
+  if (res.ok) {
+    const d = await res.json();
+    const count = Array.isArray(d.devices) ? d.devices.length : 0;
+    if (sum) sum.textContent = count > 0
+      ? `Connected Phone [${d.devices.join(', ')}] | Battery: ${d.phone_battery_pct}% | Tunnel: ${d.tunnel_active ? 'ACTIVE' : 'STANDBY'}`
+      : 'No ADB phone detected yet (enable USB Debugging on your phone and click Auto-Connect Phone).';
+    pollNexus();
+  }
+}
+async function triggerExecutiveCycle() {
+  const sum = document.getElementById('nexus-summary-line');
+  if (sum) sum.textContent = 'Running Full Checkup across C++11 NCC, Affective Council, BugShield & Mesh...';
+  const res = await fetch('/api/m11/execute-cycle', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({objective: 'Full Checkup Sweep'})
+  });
+  if (res.ok) {
+    const data = await res.json();
+    if (data.nexus && sum) sum.textContent = data.nexus.last_executive_summary;
+    pollNexus();
+  }
+}
+async function triggerDailyBriefing() {
+  const sum = document.getElementById('nexus-summary-line');
+  const res = await fetch('/api/m11/briefing', {method: 'POST'});
+  if (res.ok) {
+    const data = await res.json();
+    if (sum && data.briefing) sum.textContent = data.briefing;
+  }
+}
+async function sendRobotGesture(gesture, magnitude) {
+  const st = document.getElementById('nexus-gesture-status');
+  const res = await fetch('/api/robotics/gesture', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({gesture, magnitude})
+  });
+  if (res.ok) {
+    const d = await res.json();
+    if (st) st.textContent = `Gesture State: ${d.status} (${d.command})`;
+  }
+}
+async function pollNexus() {
+  try {
+    const res = await fetch('/api/m11/state');
+    if (!res.ok) return;
+    const d = await res.json();
+    const syn = document.getElementById('nexus-synergy-badge');
+    if (syn) syn.textContent = `SYNERGY: ${(Number(d.synergy_score ?? 0.92) * 100).toFixed(1)}% (${d.last_cycle_ms ?? 0}ms)`;
+    const adb = document.getElementById('nexus-adb-badge');
+    if (adb) {
+      const devs = Array.isArray(d.adb_connected_devices) ? d.adb_connected_devices.length : 0;
+      adb.textContent = devs > 0 ? `PHONE: ${devs} LINKED (${d.phone_battery_pct ?? 100}%)` : 'PHONE: STANDBY';
+      adb.style.background = devs > 0 ? '#238636' : '#30363d';
+    }
+    const st = document.getElementById('nexus-gesture-status');
+    if (st && d.last_gesture_command) st.textContent = `Gesture State: ${d.last_gesture_command}`;
+  } catch (e) {}
+}
+(function placeNexusBannerAndDedupe() {
+  const bar = document.getElementById('m11-omni-nexus-bar');
+  const grid = document.getElementById('auren-unified-command-grid');
+  if (bar && grid && grid.parentNode) {
+    grid.parentNode.insertBefore(bar, grid);
+  }
+  // Hide duplicate legacy NCC & Inner Monologue cards if the upgraded M8/M7 cards are present
+  if (document.getElementById('m8-ncc-card')) {
+    document.querySelectorAll('div, section').forEach(el => {
+      if (el.id !== 'm8-ncc-card' && el.textContent && el.textContent.includes('C++11 NCC CONSCIOUSNESS TELEMETRY') && el.children.length < 12) {
+        el.style.display = 'none';
+      }
+    });
+  }
+})();
+setInterval(pollNexus, 3000);
+pollNexus();
+</script>
+
 </body>
 </html>"""
 

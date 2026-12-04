@@ -79,6 +79,9 @@ class ResilienceGoalEngine:
                     """,
                     (slug, title, tier, target_w, cur_w, prog, now),
                 )
+            row = self.conn.execute("SELECT MAX(current_wins) FROM goal_ladder").fetchone()
+            if row and row[0] is not None:
+                self.state.total_wins = int(row[0])
 
     def _subscribe_events(self) -> None:
         def _on_event(evt) -> None:
