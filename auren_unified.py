@@ -183,6 +183,7 @@ from core.resilience_goals import ResilienceGoalEngine
 from core.accolade_state import AccoladePersistenceEngine
 from core.code_suite import CodeWithAurenSuite
 from core.voice_history import PersistentVoiceHistory
+from core.milestone11_nexus import Milestone11OmniNexus
 from core.memory_engine import SemanticMemoryEngine
 from core.tool_registry import ToolRegistry
 from web_hud import launch_hud_background
@@ -283,6 +284,17 @@ class UnifiedAurenSystem:
             bug_shield=getattr(self, "bug_shield", None),
             inner_monologue=getattr(self, "inner_monologue", None),
             db_path=os.path.join(os.path.dirname(os.path.abspath(db_path)), "auren_code_suite.db"),
+        )
+        self.nexus = Milestone11OmniNexus(
+            bus=self.bus,
+            inner_monologue=getattr(self, "inner_monologue", None),
+            m4=getattr(self, "m4", None),
+            mesh=getattr(self, "mesh", None),
+            thermal_guard=getattr(self, "thermal_guard", None),
+            m7=getattr(self, "m7", None),
+            ncc=getattr(self, "ncc", None),
+            bug_shield=getattr(self, "bug_shield", None),
+            voice_history=getattr(self, "voice_history", None),
         )
         self.m4 = Milestone4Coordinator(bus=self.bus, inner_monologue=self.inner_monologue, db_path=os.path.join(os.path.dirname(os.path.abspath(db_path)), "auren_m4_state.db"))
         if hasattr(self, 'm7'):

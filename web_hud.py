@@ -1065,6 +1065,253 @@ def create_hud_app(auren_system: Any):
 
 
 
+    @app.get("/api/m11/state")
+
+
+
+    async def get_m11_state():
+
+
+
+        sys_ref = globals().get("_ACTIVE_SYSTEM") or locals().get("system") or locals().get("auren_system")
+
+
+
+        nx = getattr(sys_ref, "nexus", None) if sys_ref is not None else None
+
+
+
+        return nx.get_snapshot() if nx is not None else {"synergy_score": 0.92, "cycles_completed": 0}
+
+
+
+
+    @app.post("/api/m11/adb-link")
+
+
+
+    async def post_m11_adb_link():
+
+
+
+        sys_ref = globals().get("_ACTIVE_SYSTEM") or locals().get("system") or locals().get("auren_system")
+
+
+
+        nx = getattr(sys_ref, "nexus", None) if sys_ref is not None else None
+
+
+
+        if nx is None:
+
+
+
+            return JSONResponse({"error": "nexus_unavailable"}, status_code=503)
+
+
+
+        return nx.auto_link_adb_phone()
+
+
+
+
+    @app.post("/api/m11/execute-cycle")
+
+
+
+    async def post_m11_execute_cycle(payload: dict):
+
+
+
+        sys_ref = globals().get("_ACTIVE_SYSTEM") or locals().get("system") or locals().get("auren_system")
+
+
+
+        nx = getattr(sys_ref, "nexus", None) if sys_ref is not None else None
+
+
+
+        if nx is None:
+
+
+
+            return JSONResponse({"error": "nexus_unavailable"}, status_code=503)
+
+
+
+        return nx.run_executive_cycle(str(payload.get("objective", "Full Checkup Sweep")))
+
+
+
+
+    @app.post("/api/m11/briefing")
+
+
+
+    async def post_m11_briefing():
+
+
+
+        sys_ref = globals().get("_ACTIVE_SYSTEM") or locals().get("system") or locals().get("auren_system")
+
+
+
+        nx = getattr(sys_ref, "nexus", None) if sys_ref is not None else None
+
+
+
+        if nx is None:
+
+
+
+            return JSONResponse({"error": "nexus_unavailable"}, status_code=503)
+
+
+
+        return nx.generate_daily_briefing()
+
+
+
+
+    @app.post("/api/robotics/arm-sim")
+
+
+
+    async def post_robotics_arm_sim(payload: dict):
+
+
+
+        sys_ref = globals().get("_ACTIVE_SYSTEM") or locals().get("system") or locals().get("auren_system")
+
+
+
+        if sys_ref is None or getattr(sys_ref, "bus", None) is None:
+
+
+
+            return JSONResponse({"error": "system_unavailable"}, status_code=503)
+
+
+
+        armed = bool(payload.get("armed", True))
+
+
+
+        sys_ref.bus.publish("robotics.telemetry", "hud_sim_bridge", {"estop": not armed, "tilt_safe": armed, "pitch_deg": 0.0, "roll_deg": 0.0})
+
+
+
+        m4 = getattr(sys_ref, "m4", None)
+
+
+
+        return m4.get_telemetry_snapshot() if m4 is not None else {"mode": "ACTIVE_READY" if armed else "INHIBITED"}
+
+
+
+
+    @app.post("/api/robotics/gesture")
+
+
+
+    async def post_robotics_gesture(payload: dict):
+
+
+
+        sys_ref = globals().get("_ACTIVE_SYSTEM") or locals().get("system") or locals().get("auren_system")
+
+
+
+        nx = getattr(sys_ref, "nexus", None) if sys_ref is not None else None
+
+
+
+        if nx is None:
+
+
+
+            return JSONResponse({"error": "nexus_unavailable"}, status_code=503)
+
+
+
+        return nx.handle_touch_gesture(str(payload.get("gesture", "stop")), float(payload.get("magnitude", 0.5)))
+
+
+
+
+    @app.get("/phone-pad")
+
+
+
+    async def get_mobile_phone_pad():
+
+
+
+        html = """<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no"><title>Auren Phone Touch Pad</title>
+
+
+
+    <style>body{margin:0;background:#0d1117;color:#e6edf3;font-family:monospace;display:flex;flex-direction:column;height:100vh;touch-action:none;}
+
+
+
+    #pad{flex:1;margin:12px;border:2px dashed #58a6ff;border-radius:14px;display:flex;align-items:center;justify-content:center;text-align:center;font-size:16px;padding:16px;background:#161b22;}
+
+
+
+    #estop{margin:0 12px 14px 12px;padding:18px;background:#da3633;color:#fff;font-size:18px;font-weight:bold;border:none;border-radius:10px;}</style></head>
+
+
+
+    <body><div id="status" style="padding:12px;text-align:center;color:#79c0ff;">Slide Up/Down = Drive | Tap 1x = Left | Tap 2x = Right</div>
+
+
+
+    <div id="pad">TOUCH &amp; SLIDE HERE<br><small>(Lifting finger stops automatically)</small></div>
+
+
+
+    <button id="estop" onclick="sendG('estop',0)">🛑 EMERGENCY STOP</button>
+
+
+
+    <script>
+
+
+
+    let startY=null,lastTap=0,tapTimer=null;
+
+
+
+    const pad=document.getElementById('pad'),st=document.getElementById('status');
+
+
+
+    async function sendG(g,m){const r=await fetch('/api/robotics/gesture',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({gesture:g,magnitude:m})});if(r.ok){const d=await r.json();st.textContent=d.status+': '+d.command;}}
+
+
+
+    pad.addEventListener('touchstart',e=>{if(e.touches.length>=2){sendG('estop',0);return;}startY=e.touches[0].clientY;});
+
+
+
+    pad.addEventListener('touchmove',e=>{if(startY===null)return;const dy=startY-e.touches[0].clientY;if(Math.abs(dy)>25){const mag=Math.min(1,Math.abs(dy)/180);sendG(dy>0?'slide_up':'slide_down',mag);}});
+
+
+
+    pad.addEventListener('touchend',e=>{if(startY===null)return;const now=Date.now();sendG('release',0);if(now-lastTap<280){clearTimeout(tapTimer);sendG('tap_twice',0);lastTap=0;}else{lastTap=now;tapTimer=setTimeout(()=>{sendG('tap_once',0);},290);}startY=null;});
+
+
+
+    </script></body></html>"""
+
+
+
+        return HTMLResponse(content=html)
+
+
+
+
     @app.get("/api/m15/accolade")
 
 
