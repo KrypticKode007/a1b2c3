@@ -297,6 +297,7 @@ class UnifiedAurenSystem:
             voice_history=getattr(self, "voice_history", None),
         )
         self.m4 = Milestone4Coordinator(bus=self.bus, inner_monologue=self.inner_monologue, db_path=os.path.join(os.path.dirname(os.path.abspath(db_path)), "auren_m4_state.db"))
+        self.nexus.m4 = self.m4
         if hasattr(self, 'm7'):
             self.m7.m4 = self.m4
         self._telemetry_buf = []
