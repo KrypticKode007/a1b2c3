@@ -182,6 +182,7 @@ from core.bug_shield import BugShieldGatekeeper
 from core.resilience_goals import ResilienceGoalEngine
 from core.accolade_state import AccoladePersistenceEngine
 from core.milestone16_spatial_graph import Milestone16SpatialGraphEngine
+from core.workflow_tasks import TaskWorkflowEngine
 from core.code_suite import CodeWithAurenSuite
 from core.voice_history import PersistentVoiceHistory
 from core.milestone11_nexus import Milestone11OmniNexus
@@ -276,6 +277,16 @@ class UnifiedAurenSystem:
             accolade=getattr(self, "accolade", None),
             code_suite=getattr(self, "code_suite", None),
             db_path=os.path.join(os.path.dirname(os.path.abspath(db_path)), "auren_knowledge_graph.db"),
+        )
+        self.workflows = TaskWorkflowEngine(
+            bus=self.bus,
+            m16=getattr(self, "m16", None),
+            bug_shield=getattr(self, "bug_shield", None),
+            accolade=getattr(self, "accolade", None),
+            ncc=getattr(self, "ncc", None),
+            resilience=getattr(self, "resilience", None),
+            nexus=getattr(self, "nexus", None),
+            db_path=os.path.join(os.path.dirname(os.path.abspath(db_path)), "auren_task_workflows.db"),
         )
         self.ncc = NCCEngineBridge(
             bus=self.bus,
