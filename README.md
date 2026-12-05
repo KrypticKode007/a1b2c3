@@ -95,3 +95,13 @@ Git commit and push approval hooks are stored in `.githooks`. Install them in ea
 ## Scope and status
 
 The initial goal is to make the workstation assistant, memory, and document workflow dependable and verifiable. Android overlay behavior, multi-device mesh, autonomous patrol, self-modifying tools, and advanced robotics claims remain experimental until separately tested on their intended devices.
+
+## Android Termux Pocket HUD (standalone mobile mode)
+
+You can run Auren directly on an Android phone in Termux without a desktop workstation using the zero-dependency `termux_hud.py` server:
+
+```bash
+./start_pocket_hud.sh
+```
+
+This launches the Pocket HUD on `http://127.0.0` and opens it in your Android browser (including the `/phone-pad` touch-gesture controller, local code runner, and SQLite state checkpoints). Press `Ctrl+C` in Termux to stop the server cleanly.
