@@ -855,6 +855,116 @@ setInterval(pollNexus, 3000);
 pollNexus();
 </script>
 
+
+<div id="m17-workflows-card" style="margin-top:12px;padding:12px;border:1px solid #3fb950;border-radius:8px;background:#0d1117;color:#e6edf3;font-family:monospace;font-size:12px;">
+  <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:8px;">
+    <span style="font-weight:bold;color:#3fb950;">📋 MILESTONE 17: ACTIVE TASKS &amp; CUSTOM WORKFLOW ENGINE</span>
+    <span id="m17-count-badge" style="padding:2px 6px;border-radius:4px;background:#238636;color:#fff;font-weight:bold;">0 TASKS | 2 WORKFLOWS</span>
+  </div>
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;align-items:start;">
+    <div>
+      <div style="color:#79c0ff;font-weight:bold;margin-bottom:4px;">Current Task Queue (Click to Cycle Status)</div>
+      <div style="display:flex;gap:6px;margin-bottom:6px;">
+        <input id="m17-task-input" type="text" placeholder="Add new task..." onkeydown="if(event.key==='Enter')addM17Task()" style="flex:1;padding:4px 6px;background:#161b22;border:1px solid #30363d;border-radius:4px;color:#e6edf3;font-family:monospace;font-size:11px;" />
+        <select id="m17-task-prio" style="padding:4px;background:#161b22;color:#e6edf3;border:1px solid #30363d;border-radius:4px;font-family:monospace;font-size:11px;">
+          <option value="HIGH">HIGH</option>
+          <option value="NORMAL" selected>NORMAL</option>
+          <option value="LOW">LOW</option>
+        </select>
+        <button onclick="addM17Task()" style="padding:4px 8px;background:#238636;color:#fff;font-weight:bold;border:none;border-radius:4px;cursor:pointer;">+ Task</button>
+      </div>
+      <div id="m17-task-list" style="max-height:110px;overflow-y:auto;display:flex;flex-direction:column;gap:4px;"></div>
+    </div>
+    <div>
+      <div style="color:#d2a8ff;font-weight:bold;margin-bottom:4px;">Saved Multi-Step Workflows</div>
+      <div id="m17-wf-list" style="display:flex;flex-direction:column;gap:4px;margin-bottom:6px;"></div>
+      <div id="m17-wf-run-log" style="height:64px;overflow-y:auto;background:#010409;border:1px solid #21262d;padding:6px;border-radius:4px;font-size:11px;color:#c9d1d9;">Click Run on any workflow to execute its chained steps.</div>
+    </div>
+  </div>
+</div>
+<script>
+async function addM17Task() {
+  const inp = document.getElementById('m17-task-input');
+  const prio = document.getElementById('m17-task-prio');
+  const title = inp ? inp.value.trim() : '';
+  if (!title) return;
+  inp.value = '';
+  const res = await fetch('/api/workflows/task/add', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({title, priority: prio ? prio.value : 'NORMAL'})
+  });
+  if (res.ok) renderM17State(await res.json());
+}
+async function toggleM17Task(task_id) {
+  const res = await fetch('/api/workflows/task/toggle', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({task_id})
+  });
+  if (res.ok) renderM17State(await res.json());
+}
+async function runM17Workflow(wf_id) {
+  const log = document.getElementById('m17-wf-run-log');
+  if (log) log.textContent = 'Executing multi-step workflow...';
+  const res = await fetch('/api/workflows/run', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({wf_id})
+  });
+  if (res.ok) {
+    const d = await res.json();
+    if (log && Array.isArray(d.steps)) {
+      log.innerHTML = `<div style="color:#7ee787;font-weight:bold;">${d.name} (${d.total_ms}ms):</div>` +
+        d.steps.map(s => `<div>${s.step_num}. ${s.label}: ${s.detail} (${s.ms}ms)</div>`).join('');
+    }
+    pollM17();
+  }
+}
+function renderM17State(d) {
+  if (!d) return;
+  const tasks = Array.isArray(d.tasks) ? d.tasks : [];
+  const wfs = Array.isArray(d.workflows) ? d.workflows : [];
+  const badge = document.getElementById('m17-count-badge');
+  if (badge) badge.textContent = `${tasks.length} TASKS | ${wfs.length} WORKFLOWS`;
+  const tList = document.getElementById('m17-task-list');
+  if (tList) {
+    tList.innerHTML = tasks.map(t => {
+      const color = t.status === 'DONE' ? '#7ee787' : (t.status === 'IN_PROGRESS' ? '#f0883e' : '#8b949e');
+      return `<div onclick="toggleM17Task('${t.task_id}')" style="cursor:pointer;background:#161b22;border:1px solid #21262d;padding:4px 6px;border-radius:4px;display:flex;justify-content:space-between;align-items:center;">
+        <span style="text-decoration:${t.status==='DONE'?'line-through':'none'};">[${t.priority}] ${t.title}</span>
+        <span style="color:${color};font-weight:bold;font-size:10px;">${t.status}</span>
+      </div>`;
+    }).join('');
+  }
+  const wList = document.getElementById('m17-wf-list');
+  if (wList) {
+    wList.innerHTML = wfs.map(w =>
+      `<div style="background:#161b22;border:1px solid #21262d;padding:4px 6px;border-radius:4px;display:flex;justify-content:space-between;align-items:center;gap:6px;">
+        <span><b>${w.name}</b> <small style="color:#8b949e;">(${w.steps.length} steps, ${w.run_count} runs)</small></span>
+        <button onclick="runM17Workflow('${w.wf_id}')" style="padding:3px 8px;background:#8957e5;color:#fff;font-weight:bold;border:none;border-radius:4px;cursor:pointer;">▶ Run</button>
+      </div>`
+    ).join('');
+  }
+}
+async function pollM17() {
+  try {
+    const res = await fetch('/api/workflows/state');
+    if (res.ok) renderM17State(await res.json());
+  } catch (e) {}
+}
+(function mountM17Card() {
+  const card = document.getElementById('m17-workflows-card');
+  const grid = document.getElementById('auren-unified-command-grid');
+  if (card && grid) {
+    card.style.marginTop = '0';
+    grid.insertBefore(card, grid.firstChild);
+  }
+})();
+setInterval(pollM17, 4000);
+pollM17();
+</script>
+
 </body>
 </html>"""
 
@@ -1308,6 +1418,176 @@ def create_hud_app(auren_system: Any):
 
 
         return HTMLResponse(content=html)
+
+
+
+
+    @app.get("/api/workflows/state")
+
+
+
+
+    async def get_workflows_state():
+
+
+
+
+        sys_ref = globals().get("_ACTIVE_SYSTEM") or locals().get("system") or locals().get("auren_system")
+
+
+
+
+        wf = getattr(sys_ref, "workflows", None) if sys_ref is not None else None
+
+
+
+
+        return wf.get_snapshot() if wf is not None else {"tasks": [], "workflows": [], "recent_runs": []}
+
+
+
+
+
+    @app.post("/api/workflows/task/add")
+
+
+
+
+    async def post_workflows_task_add(payload: dict):
+
+
+
+
+        sys_ref = globals().get("_ACTIVE_SYSTEM") or locals().get("system") or locals().get("auren_system")
+
+
+
+
+        wf = getattr(sys_ref, "workflows", None) if sys_ref is not None else None
+
+
+
+
+        if wf is None:
+
+
+
+
+            return JSONResponse({"error": "workflows_unavailable"}, status_code=503)
+
+
+
+
+        return wf.add_task(str(payload.get("title", "")), str(payload.get("priority", "NORMAL")))
+
+
+
+
+
+    @app.post("/api/workflows/task/toggle")
+
+
+
+
+    async def post_workflows_task_toggle(payload: dict):
+
+
+
+
+        sys_ref = globals().get("_ACTIVE_SYSTEM") or locals().get("system") or locals().get("auren_system")
+
+
+
+
+        wf = getattr(sys_ref, "workflows", None) if sys_ref is not None else None
+
+
+
+
+        if wf is None:
+
+
+
+
+            return JSONResponse({"error": "workflows_unavailable"}, status_code=503)
+
+
+
+
+        return wf.advance_task_status(str(payload.get("task_id", "")))
+
+
+
+
+
+    @app.post("/api/workflows/create")
+
+
+
+
+    async def post_workflows_create(payload: dict):
+
+
+
+
+        sys_ref = globals().get("_ACTIVE_SYSTEM") or locals().get("system") or locals().get("auren_system")
+
+
+
+
+        wf = getattr(sys_ref, "workflows", None) if sys_ref is not None else None
+
+
+
+
+        if wf is None:
+
+
+
+
+            return JSONResponse({"error": "workflows_unavailable"}, status_code=503)
+
+
+
+
+        return wf.create_workflow(str(payload.get("name", "")), list(payload.get("steps", [])))
+
+
+
+
+
+    @app.post("/api/workflows/run")
+
+
+
+
+    async def post_workflows_run(payload: dict):
+
+
+
+
+        sys_ref = globals().get("_ACTIVE_SYSTEM") or locals().get("system") or locals().get("auren_system")
+
+
+
+
+        wf = getattr(sys_ref, "workflows", None) if sys_ref is not None else None
+
+
+
+
+        if wf is None:
+
+
+
+
+            return JSONResponse({"error": "workflows_unavailable"}, status_code=503)
+
+
+
+
+        return wf.run_workflow(str(payload.get("wf_id", "")))
+
 
 
 
