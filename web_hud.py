@@ -554,6 +554,7 @@ async function runBugShieldScan() {
   <div style="display:flex;gap:8px;">
     <input id="cs-cmd-input" type="text" placeholder="Ask Auren to write code, or run Python..." onkeydown="if(event.key==='Enter')runCodeSuiteCmd()" style="flex:1;padding:6px 8px;background:#161b22;border:1px solid #30363d;border-radius:4px;color:#e6edf3;font-family:monospace;font-size:12px;" />
     <button onclick="runCodeSuiteCmd()" style="padding:6px 14px;background:#238636;color:#fff;font-weight:bold;border:none;border-radius:4px;cursor:pointer;">Execute</button>
+    <button onclick="runPillarSweep()" style="padding:6px 12px;background:#1f6feb;color:#fff;font-weight:bold;border:none;border-radius:4px;cursor:pointer;">🚀 Verify Pillars</button>
   </div>
 </div>
 <script>
@@ -590,12 +591,18 @@ async function pollCodeSuite() {
     const d = await res.json();
     const gRow = document.getElementById('cs-goals-row');
     if (gRow && Array.isArray(d.goals)) {
-      gRow.innerHTML = d.goals.map(g =>
-        `<div style="background:#161b22;padding:5px 8px;border-radius:4px;border:1px solid #21262d;">
-          <div style="color:#8b949e;font-size:11px;">${g.title}</div>
-          <div style="color:#7ee787;font-weight:bold;">${(Number(g.progress)*100).toFixed(1)}%</div>
-        </div>`
-      ).join('');
+      gRow.innerHTML = d.goals.map(g => {
+        const pct = (Number(g.progress)*100).toFixed(1);
+        return `<div style="background:#161b22;padding:6px 8px;border-radius:4px;border:1px solid #21262d;">
+          <div style="display:flex;justify-content:space-between;color:#c9d1d9;font-size:11px;margin-bottom:4px;">
+            <span>${g.title}</span>
+            <span style="color:#7ee787;font-weight:bold;">${pct}%</span>
+          </div>
+          <div style="height:5px;background:#21262d;border-radius:3px;overflow:hidden;">
+            <div style="width:${pct}%;height:100%;background:#3fb950;"></div>
+          </div>
+        </div>`;
+      }).join('');
     }
   } catch (e) {}
 }
@@ -1413,7 +1420,21 @@ def create_hud_app(auren_system: Any):
 
 
 
-    </script></body></html>"""
+    
+async function runPillarSweep() {
+  const log = document.getElementById('cs-terminal-log');
+  if (log) log.textContent += "\n> Running Three-Pillar Verification Sweep (Quality, Harmony, Service)...\n";
+  const res = await fetch('/api/code-suite/pillar-sweep', {method: 'POST'});
+  if (res.ok) {
+    const d = await res.json();
+    if (log && Array.isArray(d.evidence)) {
+      log.textContent += d.evidence.join("\n") + "\n";
+      log.scrollTop = log.scrollHeight;
+    }
+    pollCodeSuite();
+  }
+}
+</script></body></html>"""
 
 
 
@@ -1827,6 +1848,62 @@ def create_hud_app(auren_system: Any):
 
 
         return cs.get_snapshot() if cs is not None else {"active_model": "qwen2.5-coder:3b", "goals": [], "history": []}
+
+
+
+
+    @app.post("/api/code-suite/pillar-sweep")
+
+
+
+
+    async def post_code_suite_pillar_sweep():
+
+
+
+
+        sys_ref = globals().get("_ACTIVE_SYSTEM") or locals().get("system") or locals().get("auren_system")
+
+
+
+
+        cs = getattr(sys_ref, "code_suite", None) if sys_ref is not None else None
+
+
+
+
+        if cs is None:
+
+
+
+
+            return JSONResponse({"error": "code_suite_unavailable"}, status_code=503)
+
+
+
+
+        return cs.run_pillar_verification_sweep(
+
+
+
+
+            thermal_guard=getattr(sys_ref, "thermal_guard", None),
+
+
+
+
+            resilience=getattr(sys_ref, "resilience", None),
+
+
+
+
+            workflows=getattr(sys_ref, "workflows", None),
+
+
+
+
+        )
+
 
 
 
