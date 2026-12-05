@@ -1312,6 +1312,104 @@ def create_hud_app(auren_system: Any):
 
 
 
+    @app.get("/api/m16/state")
+
+
+
+
+    async def get_m16_state():
+
+
+
+
+        sys_ref = globals().get("_ACTIVE_SYSTEM") or locals().get("system") or locals().get("auren_system")
+
+
+
+
+        m16 = getattr(sys_ref, "m16", None) if sys_ref is not None else None
+
+
+
+
+        return m16.get_snapshot() if m16 is not None else {"pose": {}, "trail": [], "pipelines": [], "knowledge_graph": {}}
+
+
+
+
+
+    @app.post("/api/m16/pipeline")
+
+
+
+
+    async def post_m16_pipeline(payload: dict):
+
+
+
+
+        sys_ref = globals().get("_ACTIVE_SYSTEM") or locals().get("system") or locals().get("auren_system")
+
+
+
+
+        m16 = getattr(sys_ref, "m16", None) if sys_ref is not None else None
+
+
+
+
+        if m16 is None:
+
+
+
+
+            return JSONResponse({"error": "m16_unavailable"}, status_code=503)
+
+
+
+
+        return m16.run_workflow_pipeline(str(payload.get("pipeline", "full_system_pipeline")))
+
+
+
+
+
+    @app.post("/api/m16/spatial-reset")
+
+
+
+
+    async def post_m16_spatial_reset():
+
+
+
+
+        sys_ref = globals().get("_ACTIVE_SYSTEM") or locals().get("system") or locals().get("auren_system")
+
+
+
+
+        m16 = getattr(sys_ref, "m16", None) if sys_ref is not None else None
+
+
+
+
+        if m16 is None:
+
+
+
+
+            return JSONResponse({"error": "m16_unavailable"}, status_code=503)
+
+
+
+
+        return m16.reset_spatial_origin()
+
+
+
+
+
     @app.get("/api/m15/accolade")
 
 
