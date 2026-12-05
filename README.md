@@ -96,6 +96,15 @@ Git commit and push approval hooks are stored in `.githooks`. Install them in ea
 
 The initial goal is to make the workstation assistant, memory, and document workflow dependable and verifiable. Android overlay behavior, multi-device mesh, autonomous patrol, self-modifying tools, and advanced robotics claims remain experimental until separately tested on their intended devices.
 
+## Delivered Architecture Milestones (M1–M15) & Hardware Bridge
+
+* **C++11 NCC Engine (`auren_ncc_engine.cpp`):** Native brainstem arousal, thalamic gating, and claustrum sync telemetry (`make test`).
+* **Zero-Bug Shield (`core/bug_shield.py`):** Automated AST, syntax, secret, and C++11 compiler integrity gate (`scripts/bug_shield.py`).
+* **Omni-Nexus & Mobile Touch Pad (`core/milestone11_nexus.py`, `web_hud.py`):** Closed-loop executive cycle, USB/ADB phone bridge (`adb reverse tcp:8765 tcp:8765`), and `/phone-pad` touch-gesture controller.
+* **Code with Auren Suite (`core/code_suite.py`):** Local multi-model coding terminal with reviewable unified `.diff` patch generation (`~/.auren/patches/`).
+* **Stress Resilience & Continuous State Checkpoints (`core/resilience_goals.py`, `core/accolade_state.py`):** Adaptive pressure shield, hierarchical goal tracker, and SQLite state persistence across restarts.
+* **ESP32 USB Serial Bridge (`scripts/esp32_serial_bridge.py`):** Reads `115200`-baud JSON sensor packets (`estop`, `tilt_safe`, `pitch_deg`, `roll_deg`) from `/dev/cu.usb*` and forwards telemetry to `http://127.0.0.1:8765`.
+
 ## Android Termux Pocket HUD (standalone mobile mode)
 
 You can run Auren directly on an Android phone in Termux without a desktop workstation using the zero-dependency `termux_hud.py` server:

@@ -117,3 +117,9 @@ Evidence links/log locations:
 Overall decision: GO / NO-GO
 Reviewer:
 ```
+
+## Milestone 15 & Cross-Platform Smoke Verification (2026-12-05)
+
+* **Workstation Suite (`make verify-release`):** Passed (`144 passed, 3 skipped` + C++11 `auren_ncc_engine` unit tests).
+* **Static & Security Gate (`BugShield`):** `SHIELD_GREEN` (`0` issues across all tracked Python and C++11 files).
+* **Live Endpoints Verified:** MacBook HUD (`127.0.0.1:8765`), Android Termux Pocket HUD (`127.0.0.1:8777`), `/phone-pad` gesture bridge, and `scripts/esp32_serial_bridge.py`.

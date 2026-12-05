@@ -45,3 +45,22 @@
 - Install commit and push approval hooks in each clone with `bash scripts/install_git_hooks.sh`.
 - The macOS setup script installs them automatically.
 - The hooks require an interactive owner approval phrase and reject non-interactive Git operations.
+
+## Workstation, Mobile & Hardware Bridge Commands
+
+* **Start MacBook Workstation HUD (`http://127.0.0`):**
+  ```bash
+  AUREN_HUD_PORT=8765 OLLAMA_HOST="127.0.0.1:11434" .venv/bin/python -u auren_unified.py --server --no-voice --no-vision
+  ```
+* **Start Android Termux Pocket HUD (`http://127.0.0`):**
+  ```bash
+  ./start_pocket_hud.sh
+  ```
+* **Start ESP32 USB Serial Telemetry Bridge:**
+  ```bash
+  .venv/bin/python scripts/esp32_serial_bridge.py --hud http://127.0.0.1:8765
+  ```
+* **Run Full Zero-Bug Shield & Release Gate:**
+  ```bash
+  .venv/bin/python scripts/bug_shield.py --with-cpp --with-tests && make verify-release
+  ```

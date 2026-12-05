@@ -2,7 +2,7 @@
 set -euo pipefail
 
 cd "$(dirname "$0")"
-PORT="${AUREN_HUD_PORT:-8765}"
+PORT="${AUREN_HUD_PORT:-8777}"
 
 pkill -f "termux_hud.py" 2>/dev/null || true
 
