@@ -972,6 +972,121 @@ setInterval(pollM17, 4000);
 pollM17();
 </script>
 
+
+<div id="m16-spatial-graph-card" style="margin-top:12px;padding:12px;border:1px solid #58a6ff;border-radius:8px;background:#0d1117;color:#e6edf3;font-family:monospace;font-size:12px;">
+  <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:8px;">
+    <span style="font-weight:bold;color:#79c0ff;">🛰️ MILESTONE 16: SPATIAL TWIN, ESP32 BRIDGE, PIPELINES &amp; KNOWLEDGE GRAPH</span>
+    <span id="m16-esp-badge" style="padding:2px 6px;border-radius:4px;background:#30363d;color:#c9d1d9;">ESP32: VIRTUAL TWIN</span>
+  </div>
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;align-items:start;">
+    <div>
+      <canvas id="m16-spatial-canvas" width="260" height="170" style="width:100%;background:#010409;border:1px solid #21262d;border-radius:6px;"></canvas>
+      <div id="m16-pose-line" style="margin-top:4px;color:#8b949e;font-size:11px;">Pose: (0.00, 0.00) | Heading: 0° | Perimeter: 2.5m</div>
+      <div style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap;">
+        <button onclick="resetM16Origin()" style="padding:4px 8px;background:#21262d;color:#e6edf3;border:1px solid #30363d;border-radius:4px;cursor:pointer;">🎯 Reset Origin</button>
+        <button onclick="runM16Pipeline()" style="padding:4px 8px;background:#1f6feb;color:#fff;font-weight:bold;border:none;border-radius:4px;cursor:pointer;">⚙️ Run 4-Step Pipeline</button>
+      </div>
+    </div>
+    <div>
+      <div style="color:#7ee787;font-weight:bold;margin-bottom:4px;">Pipeline &amp; Knowledge Graph</div>
+      <div id="m16-pipeline-log" style="height:82px;overflow-y:auto;background:#010409;border:1px solid #21262d;padding:6px;border-radius:4px;font-size:11px;color:#c9d1d9;margin-bottom:6px;">Ready to execute multi-step workflow pipeline.</div>
+      <div id="m16-kg-summary" style="background:#161b22;border:1px solid #21262d;padding:6px;border-radius:4px;font-size:11px;color:#a5d6ff;">Knowledge Graph: loading nodes...</div>
+    </div>
+  </div>
+</div>
+<script>
+async function resetM16Origin() {
+  const res = await fetch('/api/m16/spatial-reset', {method: 'POST'});
+  if (res.ok) pollM16();
+}
+async function runM16Pipeline() {
+  const log = document.getElementById('m16-pipeline-log');
+  if (log) log.textContent = 'Running 4-step workflow pipeline...';
+  const res = await fetch('/api/m16/pipeline', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({pipeline: 'full_system_pipeline'})
+  });
+  if (res.ok) {
+    const d = await res.json();
+    if (log && Array.isArray(d.steps)) {
+      log.innerHTML = d.steps.map(s => `<div><b>${s.step}:</b> ${s.detail}</div>`).join('');
+    }
+    pollM16();
+  }
+}
+function drawSpatialTwin(pose, trail) {
+  const c = document.getElementById('m16-spatial-canvas');
+  if (!c) return;
+  const ctx = c.getContext('2d');
+  const w = c.width, h = c.height, cx = w / 2, cy = h / 2, scale = 28;
+  ctx.clearRect(0, 0, w, h);
+  ctx.strokeStyle = '#161b22';
+  for (let gx = 0; gx < w; gx += 20) { ctx.beginPath(); ctx.moveTo(gx, 0); ctx.lineTo(gx, h); ctx.stroke(); }
+  for (let gy = 0; gy < h; gy += 20) { ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(w, gy); ctx.stroke(); }
+  const rad = Number(pose.safety_radius_m || 2.5) * scale;
+  ctx.strokeStyle = pose.perimeter_breached ? '#da3633' : '#238636';
+  ctx.setLineDash([4, 4]);
+  ctx.beginPath(); ctx.arc(cx, cy, Math.min(rad, cy - 8), 0, Math.PI * 2); ctx.stroke();
+  ctx.setLineDash([]);
+  if (Array.isArray(trail) && trail.length > 1) {
+    ctx.strokeStyle = '#58a6ff';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    trail.forEach((pt, idx) => {
+      const px = cx + pt.x * scale, py = cy - pt.y * scale;
+      if (idx === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+    });
+    ctx.stroke();
+  }
+  const rx = cx + Number(pose.x || 0) * scale;
+  const ry = cy - Number(pose.y || 0) * scale;
+  const ang = (Number(pose.heading_deg || 0) * Math.PI) / 180;
+  ctx.fillStyle = '#f0883e';
+  ctx.beginPath(); ctx.arc(rx, ry, 5, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = '#f0883e';
+  ctx.beginPath(); ctx.moveTo(rx, ry); ctx.lineTo(rx + Math.cos(ang) * 14, ry - Math.sin(ang) * 14); ctx.stroke();
+}
+async function pollM16() {
+  try {
+    const res = await fetch('/api/m16/state');
+    if (!res.ok) return;
+    const d = await res.json();
+    const pose = d.pose || {};
+    drawSpatialTwin(pose, d.trail || []);
+    const pl = document.getElementById('m16-pose-line');
+    if (pl) pl.textContent = `Pose: (${Number(pose.x||0).toFixed(2)}, ${Number(pose.y||0).toFixed(2)}) | Heading: ${Number(pose.heading_deg||0).toFixed(0)}° | Pitch/Roll: ${pose.pitch_deg||0}°/${pose.roll_deg||0}°`;
+    const eb = document.getElementById('m16-esp-badge');
+    if (eb) {
+      eb.textContent = pose.esp32_connected ? `ESP32: ${pose.esp32_ports[0]}` : 'ESP32: VIRTUAL TWIN';
+      eb.style.background = pose.esp32_connected ? '#238636' : '#30363d';
+    }
+    const kg = d.knowledge_graph || {};
+    const kgs = document.getElementById('m16-kg-summary');
+    if (kgs) {
+      const sample = Array.isArray(kg.nodes) ? kg.nodes.slice(0, 5).map(n => n.label).join(', ') : '';
+      kgs.textContent = `Knowledge Graph: ${kg.node_count ?? 0} nodes, ${kg.edge_count ?? 0} edges [${sample}]`;
+    }
+  } catch (e) {}
+}
+function mountM16Card() {
+  const card = document.getElementById('m16-spatial-graph-card');
+  const grid = document.getElementById('auren-unified-command-grid');
+  if (card && grid && card.parentNode !== grid) {
+    card.style.marginTop = '0';
+    grid.insertBefore(card, grid.firstChild);
+  }
+}
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', mountM16Card);
+} else {
+  mountM16Card();
+}
+setTimeout(mountM16Card, 250);
+setInterval(pollM16, 2500);
+pollM16();
+</script>
+
 </body>
 </html>"""
 
