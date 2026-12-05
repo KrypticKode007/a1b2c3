@@ -181,6 +181,7 @@ from core.ncc_bridge import NCCEngineBridge
 from core.bug_shield import BugShieldGatekeeper
 from core.resilience_goals import ResilienceGoalEngine
 from core.accolade_state import AccoladePersistenceEngine
+from core.milestone16_spatial_graph import Milestone16SpatialGraphEngine
 from core.code_suite import CodeWithAurenSuite
 from core.voice_history import PersistentVoiceHistory
 from core.milestone11_nexus import Milestone11OmniNexus
@@ -268,6 +269,14 @@ class UnifiedAurenSystem:
             db_path=os.path.join(os.path.dirname(os.path.abspath(db_path)), "auren_accolade_state.db"),
         )
         self.accolade.start()
+        self.m16 = Milestone16SpatialGraphEngine(
+            bus=self.bus,
+            m4=getattr(self, "m4", None),
+            bug_shield=getattr(self, "bug_shield", None),
+            accolade=getattr(self, "accolade", None),
+            code_suite=getattr(self, "code_suite", None),
+            db_path=os.path.join(os.path.dirname(os.path.abspath(db_path)), "auren_knowledge_graph.db"),
+        )
         self.ncc = NCCEngineBridge(
             bus=self.bus,
             memory=self.memory,
