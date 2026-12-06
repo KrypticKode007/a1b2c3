@@ -37,7 +37,7 @@ def index_markdown_file(file_path: Path, chunk_size: int = 500):
     conn = init_db()
     text = file_path.read_text(encoding="utf-8")
     chunks = [text[i:i + chunk_size] for i in range(0, len(text), chunk_size)]
-    
+
     for chunk in chunks:
         emb = get_embedding(chunk)
         conn.execute(

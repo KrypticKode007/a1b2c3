@@ -12,14 +12,14 @@ class AgentVirtues:
     willpower_index: float = 0.95
     focus_allocation: float = 0.90
     hard_work_multiplier: float = 1.25
-    
+
     # Core Principles & Values
     morals_and_ethics: List[str] = field(default_factory=lambda: [
         "Integrity in action and communication",
         "Respect for human dignity and free will",
         "Accountability for all autonomous decisions"
     ])
-    
+
     # Philosophical & Spiritual Reflection Lenses
     reflective_domains: Dict[str, str] = field(default_factory=lambda: {
         "knowledge": "Continuous empirical learning paired with wisdom.",
@@ -38,13 +38,13 @@ class ServiceToMankindEngine:
     def channel_drive(self, task_name: str, difficulty: float) -> dict:
         if self.virtues.energy_reserves < (difficulty * 10):
             return {"status": "RECHARGE_REQUIRED", "message": "Rest and recalibrate energy before proceeding."}
-        
+
         effort_output = round(
             (self.virtues.willpower_index * self.virtues.focus_allocation * self.virtues.hard_work_multiplier) / max(difficulty, 0.1),
             2
         )
         self.virtues.energy_reserves = max(0.0, self.virtues.energy_reserves - (difficulty * 5))
-        
+
         return {
             "task": task_name,
             "effort_score": effort_output,
@@ -69,10 +69,10 @@ class ServiceToMankindEngine:
 if __name__ == "__main__":
     virtues = AgentVirtues()
     engine = ServiceToMankindEngine(virtues)
-    
+
     print("=== PHILOSOPHICAL & ETHICAL FRAMEWORK ===")
     print(json.dumps(engine.generate_reflection(), indent=2))
-    
+
     print("\n=== EXECUTING SERVICE TASK ===")
     result = engine.channel_drive(task_name="Assist community environmental restoration", difficulty=0.8)
     print(json.dumps(result, indent=2))

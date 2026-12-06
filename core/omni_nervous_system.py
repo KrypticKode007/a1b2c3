@@ -276,4 +276,3 @@ if "OmniNervousSystem" in globals() and hasattr(OmniNervousSystem, "step") and n
     _v6_wired_step._v6_wired = True
     OmniNervousSystem.step = _v6_wired_step
 # --- END AUREN v6.0.0 STEP TICK INTEGRATION ---
-
