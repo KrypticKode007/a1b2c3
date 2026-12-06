@@ -1549,11 +1549,129 @@ async function runPillarSweep() {
     pollCodeSuite();
   }
 }
+
+async function runM19AutoTask() {
+  const el = document.getElementById('m7-appraisal');
+  if (el) el.textContent = 'Executing highest-priority autonomous coding/verification task...';
+  const res = await fetch('/api/m19/auto-task', {method: 'POST'});
+  if (res.ok) {
+    const d = await res.json();
+    if (el && d.last_task_result) el.textContent = d.last_task_result;
+    if (typeof pollM17 === 'function') pollM17();
+    if (typeof pollCodeSuite === 'function') pollCodeSuite();
+  }
+}
+async function runM19Stabilize() {
+  const el = document.getElementById('m7-appraisal');
+  const res = await fetch('/api/m19/stabilize', {method: 'POST'});
+  if (res.ok) {
+    const d = await res.json();
+    if (el) el.textContent = `Composure calibrated: Confidence ${(d.confidence*100).toFixed(0)}% | Serenity ${(d.serenity*100).toFixed(0)}%`;
+  }
+}
 </script></body></html>"""
 
 
 
         return HTMLResponse(content=html)
+
+
+
+
+    @app.get("/api/m19/state")
+
+
+
+
+    async def get_m19_state():
+
+
+
+
+        sys_ref = globals().get("_ACTIVE_SYSTEM") or locals().get("system") or locals().get("auren_system")
+
+
+
+
+        m19 = getattr(sys_ref, "m19", None) if sys_ref is not None else None
+
+
+
+
+        return m19.get_snapshot() if m19 is not None else {"autonomous_runs": 0, "confidence": 0.85, "serenity": 0.88}
+
+
+
+
+
+    @app.post("/api/m19/auto-task")
+
+
+
+
+    async def post_m19_auto_task():
+
+
+
+
+        sys_ref = globals().get("_ACTIVE_SYSTEM") or locals().get("system") or locals().get("auren_system")
+
+
+
+
+        m19 = getattr(sys_ref, "m19", None) if sys_ref is not None else None
+
+
+
+
+        if m19 is None:
+
+
+
+
+            return JSONResponse({"error": "m19_unavailable"}, status_code=503)
+
+
+
+
+        return m19.execute_next_autonomous_task()
+
+
+
+
+
+    @app.post("/api/m19/stabilize")
+
+
+
+
+    async def post_m19_stabilize():
+
+
+
+
+        sys_ref = globals().get("_ACTIVE_SYSTEM") or locals().get("system") or locals().get("auren_system")
+
+
+
+
+        m19 = getattr(sys_ref, "m19", None) if sys_ref is not None else None
+
+
+
+
+        if m19 is None:
+
+
+
+
+            return JSONResponse({"error": "m19_unavailable"}, status_code=503)
+
+
+
+
+        return m19.stabilize_composure(boost=0.30, reason="User HUD composure boost")
+
 
 
 
