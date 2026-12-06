@@ -2275,25 +2275,12 @@ async function runM19Stabilize() {
 
 
     async def get_m16_state():
-
-
-
-
-        sys_ref = globals().get("_ACTIVE_SYSTEM") or locals().get("system") or locals().get("auren_system")
-
-
-
-
-        m16 = getattr(sys_ref, "m16", None) if sys_ref is not None else None
-
-
-
-
-        return m16.get_snapshot() if m16 is not None else {"pose": {}, "trail": [], "pipelines": [], "knowledge_graph": {}}
-
-
-
-
+        try:
+            sys_ref = globals().get("_ACTIVE_SYSTEM") or locals().get("system") or locals().get("auren_system")
+            m16 = getattr(sys_ref, "m16", None) if sys_ref is not None else None
+            return m16.get_snapshot() if m16 is not None else {"pose": {}, "trail": [], "pipelines": [], "knowledge_graph": {}}
+        except Exception as exc:
+            return {"pose": {}, "trail": [], "pipelines": [], "knowledge_graph": {}, "warning": str(exc)}
 
     @app.post("/api/m16/pipeline")
 
