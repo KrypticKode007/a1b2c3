@@ -1,3 +1,12 @@
+import logging as _hud_logging
+
+class _QuietApiAccessFilter(_hud_logging.Filter):
+    def filter(self, record: _hud_logging.LogRecord) -> bool:
+        msg = record.getMessage()
+        return not ('"GET /api/' in msg and ' 200' in msg)
+
+_hud_logging.getLogger("uvicorn.access").addFilter(_QuietApiAccessFilter())
+
 from fastapi import WebSocket, WebSocketDisconnect
 from core.ncc_cpp_bridge import get_cached_ncc_telemetry
 import asyncio, base64, json, os, sys, threading
@@ -1294,6 +1303,114 @@ if (document.readyState === 'loading') {
 setTimeout(mountM21Button, 300);
 </script>
 
+
+<div id="m24-turbo-sync-bar" style="margin-bottom:10px;padding:10px 12px;border:1px solid #3fb950;border-radius:8px;background:#0d1117;color:#e6edf3;font-family:monospace;font-size:12px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+  <div>
+    <span style="font-weight:bold;color:#3fb950;">⚡ M24 TURBO PULSE &amp; GITHUB SYNC:</span>
+    <span id="m24-git-status" style="margin-left:6px;color:#79c0ff;">Checking branch &amp; cache...</span>
+  </div>
+  <div style="display:flex;gap:6px;align-items:center;">
+    <button onclick="runM24Hygiene()" style="padding:4px 10px;background:#238636;color:#fff;font-weight:bold;border:none;border-radius:4px;cursor:pointer;">🧹 Clean Cache &amp; Sync Status</button>
+  </div>
+</div>
+<script id="m24-turbo-script">
+async function runM24Hygiene() {
+  const st = document.getElementById('m24-git-status');
+  if (st) st.textContent = 'Running workspace hygiene...';
+  const res = await fetch('/api/v24/hygiene', {method: 'POST'});
+  if (res.ok) {
+    const d = await res.json();
+    const g = d.git || {};
+    if (st) st.textContent = `Branch: ${g.branch||'main'} | Uncommitted: ${g.dirty_files??0} | Ahead: ${g.ahead??0} | Purged: ${d.caches_purged??0} caches`;
+  }
+}
+async function pollM24Pulse() {
+  if (document.hidden) return;
+  try {
+    const res = await fetch('/api/v24/pulse');
+    if (!res.ok) return;
+    const d = await res.json();
+    const g = d.git || {};
+    const st = document.getElementById('m24-git-status');
+    if (st) {
+      const syncLabel = g.in_sync ? 'IN SYNC WITH GITHUB' : `Uncommitted: ${g.dirty_files??0} | Ahead: ${g.ahead??0} | Behind: ${g.behind??0}`;
+      st.textContent = `Branch: ${g.branch||'main'} | ${syncLabel} | Pulse Cache: ${d.cache_hit ? 'HIT' : 'FRESH'}`;
+    }
+  } catch (e) {}
+}
+(function mountM24Bar() {
+  const bar = document.getElementById('m24-turbo-sync-bar');
+  const grid = document.getElementById('auren-unified-command-grid');
+  if (bar && grid && bar.parentNode !== grid) {
+    grid.insertBefore(bar, grid.firstChild);
+  }
+})();
+setInterval(pollM24Pulse, 3500);
+pollM24Pulse();
+</script>
+
+
+<div id="m23-evolution-card" style="margin-top:12px;padding:12px;border:1px solid #58a6ff;border-radius:8px;background:#0d1117;color:#e6edf3;font-family:monospace;font-size:12px;">
+  <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:8px;">
+    <span style="font-weight:bold;color:#58a6ff;">🚀 MILESTONE 23: HYBRID RAG, THERMAL MODEL ROUTER, SANDBOX &amp; MAC↔ANDROID SYNC</span>
+    <span id="m23-badge" style="padding:2px 6px;border-radius:4px;background:#1f6feb;color:#fff;font-weight:bold;">ROUTER: READY</span>
+  </div>
+  <div style="display:flex;gap:6px;margin-bottom:6px;">
+    <input id="m23-rag-input" type="text" placeholder="Hybrid RAG search or index note..." onkeydown="if(event.key==='Enter')runM23Rag(false)" style="flex:1;padding:5px 7px;background:#161b22;border:1px solid #30363d;border-radius:4px;color:#e6edf3;font-family:monospace;font-size:11px;" />
+    <button onclick="runM23Rag(false)" style="padding:5px 10px;background:#1f6feb;color:#fff;font-weight:bold;border:none;border-radius:4px;cursor:pointer;">🔎 Search RAG</button>
+    <button onclick="runM23Rag(true)" style="padding:5px 10px;background:#238636;color:#fff;font-weight:bold;border:none;border-radius:4px;cursor:pointer;">+ Embed</button>
+    <button onclick="exportM23Sync()" style="padding:5px 10px;background:#8957e5;color:#fff;font-weight:bold;border:none;border-radius:4px;cursor:pointer;">🔄 Sync Bundle</button>
+  </div>
+  <div id="m23-log" style="max-height:95px;overflow-y:auto;background:#010409;border:1px solid #21262d;padding:6px;border-radius:4px;font-size:11px;color:#a5d6ff;">Hybrid RAG, Thermal Router &amp; Mac↔Android Sync ready.</div>
+</div>
+<script>
+async function runM23Rag(ingest) {
+  const inp = document.getElementById('m23-rag-input');
+  const log = document.getElementById('m23-log');
+  const query = inp ? inp.value.trim() : '';
+  if (!query) return;
+  const res = await fetch('/api/m23/rag-query', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({query, ingest})
+  });
+  if (res.ok && log) {
+    const d = await res.json();
+    const rows = Array.isArray(d.results) ? d.results : [];
+    log.innerHTML = rows.map(r => `<div><b>[${(r.score*100).toFixed(1)}%] (${r.source})</b> ${r.content}</div>`).join('') || '<div>No matches.</div>';
+    pollM23();
+  }
+}
+async function exportM23Sync() {
+  const log = document.getElementById('m23-log');
+  const res = await fetch('/api/m23/sync-bundle');
+  if (res.ok && log) {
+    const b = await res.json();
+    log.innerHTML = `<div><b>Sync Bundle Ready (${b.platform}):</b> ${(b.semantic_chunks||[]).length} vectors, ${(b.tasks||[]).length} tasks exported.</div>` + log.innerHTML;
+  }
+}
+async function pollM23() {
+  if (document.hidden) return;
+  try {
+    const res = await fetch('/api/m23/state');
+    if (!res.ok) return;
+    const d = await res.json();
+    const badge = document.getElementById('m23-badge');
+    if (badge) badge.textContent = `RAG: ${d.vector_count ?? 0} | MODEL: ${d.routed_code_model || 'local'}`;
+  } catch (e) {}
+}
+(function mountM23Card() {
+  const card = document.getElementById('m23-evolution-card');
+  const grid = document.getElementById('auren-unified-command-grid');
+  if (card && grid && card.parentNode !== grid) {
+    card.style.marginTop = '0';
+    grid.insertBefore(card, grid.firstChild);
+  }
+})();
+setInterval(pollM23, 5000);
+pollM23();
+</script>
+
 </body>
 </html>"""
 
@@ -2264,6 +2381,197 @@ async function runM19Stabilize() {
 
 
         return wf.run_workflow(str(payload.get("wf_id", "")))
+
+
+
+
+
+    @app.get("/api/m23/state")
+
+
+
+
+
+    async def get_m23_state():
+
+
+
+
+
+        sys_ref = globals().get("_ACTIVE_SYSTEM") or locals().get("system") or locals().get("auren_system")
+
+
+
+
+
+        m23 = getattr(sys_ref, "m23", None) if sys_ref is not None else None
+
+
+
+
+
+        return m23.get_snapshot() if m23 is not None else {}
+
+
+
+
+
+
+    @app.post("/api/m23/rag-query")
+
+
+
+
+
+    async def post_m23_rag_query(payload: dict):
+
+
+
+
+
+        sys_ref = globals().get("_ACTIVE_SYSTEM") or locals().get("system") or locals().get("auren_system")
+
+
+
+
+
+        m23 = getattr(sys_ref, "m23", None) if sys_ref is not None else None
+
+
+
+
+
+        if m23 is None:
+
+
+
+
+
+            return JSONResponse({"error": "m23_unavailable"}, status_code=503)
+
+
+
+
+
+        if payload.get("ingest"):
+
+
+
+
+
+            m23.rag.index_text(str(payload.get("source", "hud_note")), str(payload.get("query", "")))
+
+
+
+
+
+        return {"results": m23.rag.hybrid_search(str(payload.get("query", "")), top_k=5)}
+
+
+
+
+
+
+    @app.get("/api/m23/sync-bundle")
+
+
+
+
+
+    async def get_m23_sync_bundle():
+
+
+
+
+
+        sys_ref = globals().get("_ACTIVE_SYSTEM") or locals().get("system") or locals().get("auren_system")
+
+
+
+
+
+        m23 = getattr(sys_ref, "m23", None) if sys_ref is not None else None
+
+
+
+
+
+        return m23.build_sync_bundle() if m23 is not None else {}
+
+
+
+
+
+
+    @app.get("/api/v24/pulse")
+
+
+
+
+
+    async def get_v24_pulse():
+
+
+
+
+
+        sys_ref = globals().get("_ACTIVE_SYSTEM") or locals().get("system") or locals().get("auren_system")
+
+
+
+
+
+        m24 = getattr(sys_ref, "m24", None) if sys_ref is not None else None
+
+
+
+
+
+        return m24.get_unified_pulse() if m24 is not None else {}
+
+
+
+
+
+
+    @app.post("/api/v24/hygiene")
+
+
+
+
+
+    async def post_v24_hygiene():
+
+
+
+
+
+        sys_ref = globals().get("_ACTIVE_SYSTEM") or locals().get("system") or locals().get("auren_system")
+
+
+
+
+
+        m24 = getattr(sys_ref, "m24", None) if sys_ref is not None else None
+
+
+
+
+
+        if m24 is None:
+
+
+
+
+
+            return JSONResponse({"error": "m24_unavailable"}, status_code=503)
+
+
+
+
+
+        return m24.run_workspace_hygiene()
+
 
 
 

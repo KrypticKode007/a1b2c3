@@ -172,6 +172,7 @@ from audio_module import AudioSensoryEngine, StreamingBargeInController, SileroV
 from avatar_module import AurenAvatarEngine
 from telemetry_db import TelemetryDB
 from core.event_bus import EventBus
+from core.milestone23_evolution import Milestone23EvolutionEngine
 from core.inner_monologue import InnerMonologueEngine
 from core.milestone4_engine import Milestone4Coordinator
 from core.android_mesh import AndroidMeshBridge
@@ -185,6 +186,7 @@ from core.milestone16_spatial_graph import Milestone16SpatialGraphEngine
 from core.workflow_tasks import TaskWorkflowEngine
 from core.autonomous_coder import AutonomousCoderComposureEngine
 from core.milestone20_nexus_ops import Milestone20NexusOpsEngine
+from core.milestone24_core_sync import Milestone24CoreSyncEngine
 from core.code_suite import CodeWithAurenSuite
 from core.voice_history import PersistentVoiceHistory
 from core.milestone11_nexus import Milestone11OmniNexus
@@ -309,6 +311,13 @@ class UnifiedAurenSystem:
             auren_dir=os.path.dirname(os.path.abspath(db_path)),
         )
         self.m20.start()
+        self.m23 = Milestone23EvolutionEngine(
+            bus=self.bus,
+            thermal_guard=getattr(self, "thermal_guard", None),
+            workflows=getattr(self, "workflows", None),
+            auren_dir=os.path.dirname(os.path.abspath(db_path)),
+        )
+        self.m24 = Milestone24CoreSyncEngine(system_ref=self)
         self.ncc = NCCEngineBridge(
             bus=self.bus,
             memory=self.memory,
