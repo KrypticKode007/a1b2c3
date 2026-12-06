@@ -1,3 +1,9 @@
+def _ignore_closed_fd_exception(loop, context):
+    exc = context.get("exception")
+    if isinstance(exc, ValueError) and "Invalid file descriptor: -1" in str(exc):
+        return
+    loop.default_exception_handler(context)
+
 import logging as _hud_logging
 
 class _QuietApiAccessFilter(_hud_logging.Filter):

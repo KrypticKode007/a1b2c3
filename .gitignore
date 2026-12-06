@@ -21,3 +21,4 @@ auren_ncc_engine
 *.o
 
 tests/test_ncc_engine
+nano
