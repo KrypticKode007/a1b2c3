@@ -1087,6 +1087,61 @@ setInterval(pollM16, 2500);
 pollM16();
 </script>
 
+
+<script id="m19-affective-controls-script">
+async function runM19AutoTask() {
+  const el = document.getElementById('m7-appraisal');
+  if (el) el.textContent = 'Executing highest-priority autonomous coding/verification task...';
+  const res = await fetch('/api/m19/auto-task', {method: 'POST'});
+  if (res.ok) {
+    const d = await res.json();
+    if (el && d.last_task_result) el.textContent = d.last_task_result;
+    if (typeof pollM17 === 'function') pollM17();
+    if (typeof pollCodeSuite === 'function') pollCodeSuite();
+    if (typeof pollM7 === 'function') pollM7();
+  }
+}
+async function runM19Stabilize() {
+  const el = document.getElementById('m7-appraisal');
+  const res = await fetch('/api/m19/stabilize', {method: 'POST'});
+  if (res.ok) {
+    const d = await res.json();
+    if (el) el.textContent = `Composure calibrated: Confidence ${(Number(d.confidence||0.85)*100).toFixed(0)}% | Serenity ${(Number(d.serenity||0.88)*100).toFixed(0)}%`;
+    if (typeof pollM7 === 'function') pollM7();
+  }
+}
+function mountM19Buttons() {
+  if (document.getElementById('m19-auto-task-btn')) return;
+  const anchorBtn = Array.from(document.querySelectorAll('button')).find(
+    b => b.textContent && b.textContent.includes('Schedule Safe Mission')
+  );
+  if (!anchorBtn || !anchorBtn.parentNode) return;
+
+  const autoBtn = document.createElement('button');
+  autoBtn.id = 'm19-auto-task-btn';
+  autoBtn.type = 'button';
+  autoBtn.textContent = '⚡ Auto-Execute Task';
+  autoBtn.style.cssText = 'padding:5px 10px;background:#8957e5;color:#fff;font-weight:bold;border:none;border-radius:4px;cursor:pointer;margin-left:6px;';
+  autoBtn.onclick = runM19AutoTask;
+
+  const stabBtn = document.createElement('button');
+  stabBtn.id = 'm19-stabilize-btn';
+  stabBtn.type = 'button';
+  stabBtn.textContent = '🧘 Stabilize Confidence & Serenity';
+  stabBtn.style.cssText = 'padding:5px 10px;background:#1f6feb;color:#fff;font-weight:bold;border:none;border-radius:4px;cursor:pointer;margin-left:6px;';
+  stabBtn.onclick = runM19Stabilize;
+
+  anchorBtn.parentNode.appendChild(autoBtn);
+  anchorBtn.parentNode.appendChild(stabBtn);
+}
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', mountM19Buttons);
+} else {
+  mountM19Buttons();
+}
+setTimeout(mountM19Buttons, 300);
+</script>
+
 </body>
 </html>"""
 
