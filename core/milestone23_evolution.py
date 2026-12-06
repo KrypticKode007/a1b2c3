@@ -1,3 +1,4 @@
+from contextlib import closing
 import difflib
 import hashlib
 import json
@@ -24,7 +25,7 @@ class SemanticVectorMemory:
         self.embed_model = embed_model
         self.active_backend = "offline-ngram-128d"
         self._lock = threading.RLock()
-        with self._lock, sqlite3.connect(self.db_path, timeout=10.0) as conn:
+        with self._lock, closing(sqlite3.connect(self.db_path, timeout=10.0)) as conn, conn:
             conn.execute("PRAGMA journal_mode=WAL;")
             conn.execute(
                 "CREATE TABLE IF NOT EXISTS semantic_chunks ("
@@ -78,7 +79,7 @@ class SemanticVectorMemory:
             return {"indexed": False}
         cid = hashlib.sha256(f"{src}:{body}".encode("utf-8")).hexdigest()[:16]
         vec, backend = self.embed_text(body)
-        with self._lock, sqlite3.connect(self.db_path, timeout=10.0) as conn:
+        with self._lock, closing(sqlite3.connect(self.db_path, timeout=10.0)) as conn, conn:
             conn.execute(
                 "INSERT OR REPLACE INTO semantic_chunks VALUES (?, ?, ?, ?, ?, ?)",
                 (cid, src, body, json.dumps(vec), backend, time.time()),
@@ -88,7 +89,7 @@ class SemanticVectorMemory:
     def hybrid_search(self, query: str, top_k: int = 5) -> List[Dict[str, Any]]:
         q_vec, _ = self.embed_text(query)
         q_toks = set(self._tokenize(query))
-        with self._lock, sqlite3.connect(self.db_path, timeout=10.0) as conn:
+        with self._lock, closing(sqlite3.connect(self.db_path, timeout=10.0)) as conn, conn:
             rows = conn.execute("SELECT chunk_id, source, content, embedding_json FROM semantic_chunks").fetchall()
         hits: List[Dict[str, Any]] = []
         for cid, src, body, emb_raw in rows:
@@ -103,7 +104,7 @@ class SemanticVectorMemory:
         return hits[: max(1, int(top_k))]
 
     def export_chunks(self, limit: int = 50) -> List[Dict[str, Any]]:
-        with self._lock, sqlite3.connect(self.db_path, timeout=10.0) as conn:
+        with self._lock, closing(sqlite3.connect(self.db_path, timeout=10.0)) as conn, conn:
             rows = conn.execute(
                 "SELECT source, content, updated_at FROM semantic_chunks ORDER BY updated_at DESC LIMIT ?",
                 (int(limit),),

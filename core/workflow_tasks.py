@@ -1,3 +1,4 @@
+from contextlib import closing
 import json
 import os
 import sqlite3
@@ -63,7 +64,7 @@ class TaskWorkflowEngine:
         return conn
 
     def _init_db(self) -> None:
-        with self._lock, self._connect() as conn:
+        with self._lock, closing(self._connect()) as conn, conn:
             conn.execute(
                 """
                 CREATE TABLE IF NOT EXISTS user_tasks (
@@ -115,7 +116,7 @@ class TaskWorkflowEngine:
             prio = "NORMAL"
         tid = f"task_{uuid.uuid4().hex[:8]}"
         now = time.time()
-        with self._lock, self._connect() as conn:
+        with self._lock, closing(self._connect()) as conn, conn:
             conn.execute(
                 "INSERT INTO user_tasks (task_id, title, priority, status, created_at, updated_at) VALUES (?, ?, ?, 'TODO', ?, ?)",
                 (tid, clean, prio, now, now),
@@ -128,7 +129,7 @@ class TaskWorkflowEngine:
         cycle = {"TODO": "IN_PROGRESS", "IN_PROGRESS": "DONE", "DONE": "TODO"}
         now = time.time()
         completed_title = ""
-        with self._lock, self._connect() as conn:
+        with self._lock, closing(self._connect()) as conn, conn:
             row = conn.execute("SELECT title, status FROM user_tasks WHERE task_id = ?", (task_id,)).fetchone()
             if row:
                 next_st = cycle.get(row[1], "TODO")
@@ -143,7 +144,7 @@ class TaskWorkflowEngine:
         return self.get_snapshot()
 
     def delete_task(self, task_id: str) -> Dict[str, Any]:
-        with self._lock, self._connect() as conn:
+        with self._lock, closing(self._connect()) as conn, conn:
             conn.execute("DELETE FROM user_tasks WHERE task_id = ?", (task_id,))
         return self.get_snapshot()
 
@@ -154,7 +155,7 @@ class TaskWorkflowEngine:
             return {"error": "invalid_workflow_spec"}
         wf_id = f"wf_{uuid.uuid4().hex[:8]}"
         now = time.time()
-        with self._lock, self._connect() as conn:
+        with self._lock, closing(self._connect()) as conn, conn:
             conn.execute(
                 "INSERT INTO custom_workflows (wf_id, name, steps_json, run_count, updated_at) VALUES (?, ?, ?, 0, ?)",
                 (wf_id, clean_name, json.dumps(valid_steps), now),
@@ -201,7 +202,7 @@ class TaskWorkflowEngine:
         return f"Unknown action: {action}"
 
     def run_workflow(self, wf_id: str) -> Dict[str, Any]:
-        with self._lock, self._connect() as conn:
+        with self._lock, closing(self._connect()) as conn, conn:
             row = conn.execute(
                 "SELECT name, steps_json FROM custom_workflows WHERE wf_id = ?",
                 (wf_id,),
@@ -227,7 +228,7 @@ class TaskWorkflowEngine:
 
         total_ms = round((time.perf_counter() - t0) * 1000.0, 1)
         now = time.time()
-        with self._lock, self._connect() as conn:
+        with self._lock, closing(self._connect()) as conn, conn:
             conn.execute(
                 "UPDATE custom_workflows SET run_count = run_count + 1, updated_at = ? WHERE wf_id = ?",
                 (now, wf_id),
@@ -249,7 +250,7 @@ class TaskWorkflowEngine:
         return run_record
 
     def get_snapshot(self) -> Dict[str, Any]:
-        with self._lock, self._connect() as conn:
+        with self._lock, closing(self._connect()) as conn, conn:
             t_rows = conn.execute(
                 "SELECT task_id, title, priority, status, updated_at FROM user_tasks ORDER BY updated_at DESC LIMIT 20"
             ).fetchall()

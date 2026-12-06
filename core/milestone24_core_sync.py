@@ -29,6 +29,8 @@ class Milestone24CoreSyncEngine:
         self._last_pulse_ts = 0.0
         self._cached_pulse: Dict[str, Any] = {}
         self.cleanups_run = 0
+        self._git_cache_ts = 0.0
+        self._git_cache: Dict[str, Any] = {'branch': 'main', 'dirty_files': 0, 'ahead': 0, 'behind': 0, 'in_sync': True}
 
     def get_unified_pulse(self, force_refresh: bool = False) -> Dict[str, Any]:
         """Returns a single consolidated, TTL-cached state snapshot across all active subsystems."""
@@ -68,7 +70,10 @@ class Milestone24CoreSyncEngine:
             return dict(pulse)
 
     def get_git_sync_status(self) -> Dict[str, Any]:
-        """Checks current branch, uncommitted file count, and ahead/behind commits vs origin/main."""
+        """Checks current branch, uncommitted file count, and ahead/behind commits vs origin/main (15s cached)."""
+        now = time.time()
+        if (now - self._git_cache_ts) < 15.0 and self._git_cache_ts > 0.0:
+            return dict(self._git_cache)
         if not (self.repo_root / ".git").exists():
             return {"branch": "unknown", "dirty_files": 0, "ahead": 0, "behind": 0, "in_sync": True}
 
@@ -90,13 +95,15 @@ class Milestone24CoreSyncEngine:
             parts = counts.split()
             behind, ahead = int(parts[0]), int(parts[1])
 
-        return {
+        self._git_cache = {
             "branch": branch,
             "dirty_files": len(status_lines),
             "ahead": ahead,
             "behind": behind,
             "in_sync": (len(status_lines) == 0 and ahead == 0 and behind == 0),
         }
+        self._git_cache_ts = now
+        return dict(self._git_cache)
 
     def run_workspace_hygiene(self) -> Dict[str, Any]:
         """Hardens .gitignore and removes stale __pycache__ / temporary artifacts without touching user data."""

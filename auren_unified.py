@@ -1,3 +1,11 @@
+import resource as _res
+try:
+    _soft, _hard = _res.getrlimit(_res.RLIMIT_NOFILE)
+    _target = min(max(_soft, 8192), _hard if _hard > 0 else 8192)
+    _res.setrlimit(_res.RLIMIT_NOFILE, (_target, _hard))
+except Exception:
+    pass
+
 from core.ncc_cpp_bridge import ensure_ncc_binary
 import json, os, platform, re, resource, sys, threading, time, urllib.request
 from dataclasses import asdict

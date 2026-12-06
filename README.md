@@ -114,3 +114,14 @@ You can run Auren directly on an Android phone in Termux without a desktop works
 ```
 
 This launches the Pocket HUD on `http://127.0.0` and opens it in your Android browser (including the `/phone-pad` touch-gesture controller, local code runner, and SQLite state checkpoints). Press `Ctrl+C` in Termux to stop the server cleanly.
+
+## Delivered Architecture Milestones (M16–M25)
+
+- **Spatial Digital Twin & Knowledge Graph (`core/milestone16_spatial_graph.py`):** Real-time 2D pose & 2.5 m geofence perimeter canvas, ESP32 serial scanner, and SQLite document knowledge graph.
+- **Active Task Board & Custom Workflow Engine (`core/workflow_tasks.py`):** Persistent SQLite task queue (`TODO` -> `IN_PROGRESS` -> `DONE`) and customizable multi-step automation pipelines.
+- **Three-Pillar Verification Sweep (`core/code_suite.py`):** Evidence-driven `Craft`, `Harmony`, and `Service` quality gates backed by `BugShield` AST + C++11 verification.
+- **Autonomous Task-to-Code Executor & Composure Stabilizer (`core/autonomous_coder.py`):** Executes top-priority coding/audit tasks and calibrates `confidence` and `serenity` baselines.
+- **Unified Knowledge Explorer, Power Scheduler & DB Time-Machine (`core/milestone20_nexus_ops.py`):** Cross-memory search, AC/battery-aware background scheduler, 1-click `~/.auren/*.db` snapshots, and local vision capture bridge.
+- **Automated Code Healer (`core/code_healer.py`, `scripts/code_healer.py`):** Pre-write AST/syntax validator and automatic tab/CRLF/indentation fixer.
+- **Hybrid RAG, Thermal Model Router & Mac-Android Sync (`core/milestone23_evolution.py`):** `nomic-embed-text` + lexical hybrid retrieval, isolated pytest patch sandbox, thermal/battery model selection, and LAN/ADB sync bundles.
+- **Turbo Pulse Cache & GZip Cyber-Nexus HUD (`core/milestone24_core_sync.py`, `web_hud.py`):** GZip-compressed, TTL-cached `/api/v24/pulse` telemetry, quiet access logging, automated route/button regression gate, and Dark Gold/Cyan/Teal/Yellow cyber interface.

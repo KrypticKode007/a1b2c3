@@ -1,3 +1,4 @@
+from fastapi.middleware.gzip import GZipMiddleware
 def _ignore_closed_fd_exception(loop, context):
     exc = context.get("exception")
     if isinstance(exc, ValueError) and "Invalid file descriptor: -1" in str(exc):
@@ -1693,6 +1694,7 @@ def _ingest_chunk(auren_system: Any, content: str) -> None:
 def create_hud_app(auren_system: Any):
     globals()["_ACTIVE_SYSTEM"] = auren_system
     app = FastAPI(title="Auren v8.0.0 Cognitive Organism HUD")
+    app.add_middleware(GZipMiddleware, minimum_size=500)
     license_mgr = LicenseManager()
 
     @app.get("/api/m7/state")
