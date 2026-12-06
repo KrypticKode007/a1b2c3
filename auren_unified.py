@@ -184,6 +184,7 @@ from core.accolade_state import AccoladePersistenceEngine
 from core.milestone16_spatial_graph import Milestone16SpatialGraphEngine
 from core.workflow_tasks import TaskWorkflowEngine
 from core.autonomous_coder import AutonomousCoderComposureEngine
+from core.milestone20_nexus_ops import Milestone20NexusOpsEngine
 from core.code_suite import CodeWithAurenSuite
 from core.voice_history import PersistentVoiceHistory
 from core.milestone11_nexus import Milestone11OmniNexus
@@ -298,6 +299,16 @@ class UnifiedAurenSystem:
             resilience=getattr(self, "resilience", None),
         )
         self.m19.stabilize_composure(boost=0.25, reason="Initial startup composure calibration")
+        self.m20 = Milestone20NexusOpsEngine(
+            bus=self.bus,
+            memory=getattr(self, "memory", None),
+            m16=getattr(self, "m16", None),
+            m19=getattr(self, "m19", None),
+            workflows=getattr(self, "workflows", None),
+            thermal_guard=getattr(self, "thermal_guard", None),
+            auren_dir=os.path.dirname(os.path.abspath(db_path)),
+        )
+        self.m20.start()
         self.ncc = NCCEngineBridge(
             bus=self.bus,
             memory=self.memory,

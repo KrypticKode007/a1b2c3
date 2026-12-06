@@ -1142,6 +1142,158 @@ if (document.readyState === 'loading') {
 setTimeout(mountM19Buttons, 300);
 </script>
 
+
+<div id="m20-nexus-ops-card" style="margin-top:12px;padding:12px;border:1px solid #a371f7;border-radius:8px;background:#0d1117;color:#e6edf3;font-family:monospace;font-size:12px;">
+  <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:8px;">
+    <span style="font-weight:bold;color:#d2a8ff;">🧠 MILESTONE 20: KNOWLEDGE GRAPH EXPLORER, AUTO-SCHEDULER, TIME-MACHINE &amp; VISION</span>
+    <span id="m20-sched-badge" style="padding:2px 6px;border-radius:4px;background:#30363d;color:#c9d1d9;">SCHEDULER: STANDBY</span>
+  </div>
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;align-items:start;">
+    <div>
+      <div style="color:#79c0ff;font-weight:bold;margin-bottom:4px;">Unified Memory &amp; Knowledge Graph Search</div>
+      <div style="display:flex;gap:6px;margin-bottom:6px;">
+        <input id="m20-search-input" type="text" placeholder="Search concepts, files, or memories..." onkeydown="if(event.key==='Enter')searchM20()" style="flex:1;padding:4px 6px;background:#161b22;border:1px solid #30363d;border-radius:4px;color:#e6edf3;font-family:monospace;font-size:11px;" />
+        <button onclick="searchM20()" style="padding:4px 8px;background:#1f6feb;color:#fff;font-weight:bold;border:none;border-radius:4px;cursor:pointer;">🔍 Search</button>
+      </div>
+      <div style="display:flex;gap:6px;margin-bottom:6px;">
+        <input id="m20-note-input" type="text" placeholder="Quick note to index into graph..." onkeydown="if(event.key==='Enter')ingestM20Note()" style="flex:1;padding:4px 6px;background:#161b22;border:1px solid #30363d;border-radius:4px;color:#e6edf3;font-family:monospace;font-size:11px;" />
+        <button onclick="ingestM20Note()" style="padding:4px 8px;background:#238636;color:#fff;font-weight:bold;border:none;border-radius:4px;cursor:pointer;">+ Index</button>
+      </div>
+      <div id="m20-search-results" style="height:82px;overflow-y:auto;background:#010409;border:1px solid #21262d;padding:6px;border-radius:4px;font-size:11px;color:#a5d6ff;">Enter a keyword to search ACT-R memories &amp; Knowledge Graph nodes.</div>
+    </div>
+    <div>
+      <div style="color:#7ee787;font-weight:bold;margin-bottom:4px;">Power Scheduler, DB Time-Machine &amp; Vision Bridge</div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px;">
+        <button onclick="toggleM20Scheduler(true)" style="padding:4px 8px;background:#238636;color:#fff;font-weight:bold;border:none;border-radius:4px;cursor:pointer;">▶ Enable Auto-Scheduler</button>
+        <button onclick="toggleM20Scheduler(false)" style="padding:4px 8px;background:#30363d;color:#e6edf3;border:none;border-radius:4px;cursor:pointer;">⏸ Pause</button>
+        <button onclick="backupM20Databases()" style="padding:4px 8px;background:#8957e5;color:#fff;font-weight:bold;border:none;border-radius:4px;cursor:pointer;">💾 Backup DBs</button>
+        <button onclick="captureM20Vision()" style="padding:4px 8px;background:#f0883e;color:#0d1117;font-weight:bold;border:none;border-radius:4px;cursor:pointer;">👁️ Capture Vision</button>
+      </div>
+      <div id="m20-ops-log" style="height:82px;overflow-y:auto;background:#010409;border:1px solid #21262d;padding:6px;border-radius:4px;font-size:11px;color:#c9d1d9;">Time-Machine, Power-Aware Scheduler &amp; Local Vision Bridge standing by.</div>
+    </div>
+  </div>
+</div>
+<script>
+async function searchM20() {
+  const inp = document.getElementById('m20-search-input');
+  const box = document.getElementById('m20-search-results');
+  const query = inp ? inp.value.trim() : '';
+  const res = await fetch('/api/m20/search', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({query})
+  });
+  if (res.ok && box) {
+    const d = await res.json();
+    const kgs = (d.kg_matches || []).map(n => `<div>[KG:${n.type}] <b>${n.label}</b></div>`).join('');
+    const mems = (d.memory_matches || []).map(m => `<div>[ACT-R] ${m.text}</div>`).join('');
+    box.innerHTML = (kgs + mems) || '<div>No matching graph nodes or memories found.</div>';
+  }
+}
+async function ingestM20Note() {
+  const inp = document.getElementById('m20-note-input');
+  const text = inp ? inp.value.trim() : '';
+  if (!text) return;
+  inp.value = '';
+  const res = await fetch('/api/m20/ingest-note', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({title: 'HUD Quick Note', text})
+  });
+  if (res.ok) searchM20();
+}
+async function toggleM20Scheduler(enabled) {
+  const res = await fetch('/api/m20/scheduler', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({enabled})
+  });
+  if (res.ok) pollM20();
+}
+async function backupM20Databases() {
+  const log = document.getElementById('m20-ops-log');
+  const res = await fetch('/api/m20/backup', {method: 'POST'});
+  if (res.ok && log) {
+    const d = await res.json();
+    log.innerHTML = `<div><b>DB Snapshot Saved:</b> ${d.db_count} databases -> ${d.path}</div>` + log.innerHTML;
+  }
+}
+async function captureM20Vision() {
+  const log = document.getElementById('m20-ops-log');
+  const res = await fetch('/api/m20/vision-capture', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({mode: 'screen'})
+  });
+  if (res.ok && log) {
+    const d = await res.json();
+    log.innerHTML = `<div><b>Vision Bridge:</b> ${d.summary}</div>` + log.innerHTML;
+  }
+}
+async function pollM20() {
+  try {
+    const res = await fetch('/api/m20/state');
+    if (!res.ok) return;
+    const d = await res.json();
+    const badge = document.getElementById('m20-sched-badge');
+    if (badge) {
+      badge.textContent = d.scheduler_enabled ? `SCHEDULER: ACTIVE (${d.scheduler_runs} runs)` : 'SCHEDULER: STANDBY';
+      badge.style.background = d.scheduler_enabled ? '#238636' : '#30363d';
+    }
+  } catch (e) {}
+}
+function mountM20Card() {
+  const card = document.getElementById('m20-nexus-ops-card');
+  const grid = document.getElementById('auren-unified-command-grid');
+  if (card && grid && card.parentNode !== grid) {
+    card.style.marginTop = '0';
+    grid.insertBefore(card, grid.firstChild);
+  }
+}
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', mountM20Card);
+} else {
+  mountM20Card();
+}
+setTimeout(mountM20Card, 300);
+setInterval(pollM20, 4000);
+pollM20();
+</script>
+
+
+<script id="m21-code-healer-script">
+async function runM21CodeHealer() {
+  const btn = document.getElementById('m21-heal-btn');
+  if (btn) btn.textContent = 'Healing & Checking AST...';
+  const res = await fetch('/api/m21/heal', {method: 'POST'});
+  if (res.ok) {
+    const d = await res.json();
+    if (btn) btn.textContent = `🩹 Healed ${d.healed_count} | Clean: ${d.files_scanned}/${d.files_scanned}`;
+    if (typeof runBugShieldAudit === 'function') runBugShieldAudit();
+  }
+}
+function mountM21Button() {
+  if (document.getElementById('m21-heal-btn')) return;
+  const auditBtn = Array.from(document.querySelectorAll('button')).find(
+    b => b.textContent && b.textContent.includes('Run Full Integrity Audit')
+  );
+  if (!auditBtn || !auditBtn.parentNode) return;
+  const healBtn = document.createElement('button');
+  healBtn.id = 'm21-heal-btn';
+  healBtn.type = 'button';
+  healBtn.textContent = '🩹 Auto-Heal & Verify Code';
+  healBtn.style.cssText = 'padding:6px 12px;background:#238636;color:#fff;font-weight:bold;border:none;border-radius:4px;cursor:pointer;margin-left:8px;';
+  healBtn.onclick = runM21CodeHealer;
+  auditBtn.parentNode.appendChild(healBtn);
+}
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', mountM21Button);
+} else {
+  mountM21Button();
+}
+setTimeout(mountM21Button, 300);
+</script>
+
 </body>
 </html>"""
 
@@ -1590,7 +1742,7 @@ def create_hud_app(auren_system: Any):
 
 
 
-    
+
 async function runPillarSweep() {
   const log = document.getElementById('cs-terminal-log');
   if (log) log.textContent += "\n> Running Three-Pillar Verification Sweep (Quality, Harmony, Service)...\n";
@@ -1629,6 +1781,222 @@ async function runM19Stabilize() {
 
 
         return HTMLResponse(content=html)
+
+
+
+
+    @app.get("/api/m20/state")
+
+
+
+
+    async def get_m20_state():
+
+
+
+
+        sys_ref = globals().get("_ACTIVE_SYSTEM") or locals().get("system") or locals().get("auren_system")
+
+
+
+
+        m20 = getattr(sys_ref, "m20", None) if sys_ref is not None else None
+
+
+
+
+        return m20.get_snapshot() if m20 is not None else {}
+
+
+
+
+
+    @app.post("/api/m20/search")
+
+
+
+
+    async def post_m20_search(payload: dict):
+
+
+
+
+        sys_ref = globals().get("_ACTIVE_SYSTEM") or locals().get("system") or locals().get("auren_system")
+
+
+
+
+        m20 = getattr(sys_ref, "m20", None) if sys_ref is not None else None
+
+
+
+
+        if m20 is None:
+
+
+
+
+            return JSONResponse({"error": "m20_unavailable"}, status_code=503)
+
+
+
+
+        return m20.search_unified_knowledge(str(payload.get("query", "")))
+
+
+
+
+
+    @app.post("/api/m20/ingest-note")
+
+
+
+
+    async def post_m20_ingest_note(payload: dict):
+
+
+
+
+        sys_ref = globals().get("_ACTIVE_SYSTEM") or locals().get("system") or locals().get("auren_system")
+
+
+
+
+        m20 = getattr(sys_ref, "m20", None) if sys_ref is not None else None
+
+
+
+
+        if m20 is None:
+
+
+
+
+            return JSONResponse({"error": "m20_unavailable"}, status_code=503)
+
+
+
+
+        return m20.ingest_quick_note(str(payload.get("title", "HUD Note")), str(payload.get("text", "")))
+
+
+
+
+
+    @app.post("/api/m20/scheduler")
+
+
+
+
+    async def post_m20_scheduler(payload: dict):
+
+
+
+
+        sys_ref = globals().get("_ACTIVE_SYSTEM") or locals().get("system") or locals().get("auren_system")
+
+
+
+
+        m20 = getattr(sys_ref, "m20", None) if sys_ref is not None else None
+
+
+
+
+        if m20 is None:
+
+
+
+
+            return JSONResponse({"error": "m20_unavailable"}, status_code=503)
+
+
+
+
+        if payload.get("tick_now"):
+
+
+
+
+            return m20.run_scheduled_tick()
+
+
+
+
+        return m20.set_scheduler_enabled(bool(payload.get("enabled", False)))
+
+
+
+
+
+    @app.post("/api/m20/backup")
+
+
+
+
+    async def post_m20_backup():
+
+
+
+
+        sys_ref = globals().get("_ACTIVE_SYSTEM") or locals().get("system") or locals().get("auren_system")
+
+
+
+
+        m20 = getattr(sys_ref, "m20", None) if sys_ref is not None else None
+
+
+
+
+        if m20 is None:
+
+
+
+
+            return JSONResponse({"error": "m20_unavailable"}, status_code=503)
+
+
+
+
+        return m20.create_database_snapshot()
+
+
+
+
+
+    @app.post("/api/m20/vision-capture")
+
+
+
+
+    async def post_m20_vision_capture(payload: dict):
+
+
+
+
+        sys_ref = globals().get("_ACTIVE_SYSTEM") or locals().get("system") or locals().get("auren_system")
+
+
+
+
+        m20 = getattr(sys_ref, "m20", None) if sys_ref is not None else None
+
+
+
+
+        if m20 is None:
+
+
+
+
+            return JSONResponse({"error": "m20_unavailable"}, status_code=503)
+
+
+
+
+        return m20.capture_local_vision_snapshot(str(payload.get("mode", "screen")))
+
 
 
 
@@ -2237,6 +2605,42 @@ async function runM19Stabilize() {
 
 
         )
+
+
+
+
+    @app.post("/api/m21/heal")
+
+
+
+
+    async def post_m21_heal():
+
+
+
+
+        from core.code_healer import CodeHealerEngine
+
+
+
+
+        sys_ref = globals().get("_ACTIVE_SYSTEM") or locals().get("system") or locals().get("auren_system")
+
+
+
+
+        bus = getattr(sys_ref, "bus", None) if sys_ref is not None else None
+
+
+
+
+        healer = CodeHealerEngine(bus=bus)
+
+
+
+
+        return healer.scan_and_heal_repo(apply_fixes=True)
+
 
 
 
