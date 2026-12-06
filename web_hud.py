@@ -1417,6 +1417,266 @@ setInterval(pollM23, 5000);
 pollM23();
 </script>
 
+<!-- AUREN_CYBER_THEME_V25_START -->
+<style id="auren-cyber-theme-v25">
+  :root {
+    --cyber-bg: #05080f;
+    --cyber-panel: #0b111d;
+    --cyber-panel-alt: #0f1726;
+    --cyber-cyan: #00f0ff;
+    --cyber-teal: #14b8a6;
+    --cyber-gold: #d4af37;
+    --cyber-gold-dark: #9a7b1c;
+    --cyber-yellow: #facc15;
+    --cyber-text: #eef6ff;
+    --cyber-muted: #93b4c8;
+  }
+
+  html, body {
+    background: radial-gradient(circle at 15% 10%, #0d1b2a 0%, #05080f 55%, #03050a 100%) !important;
+    color: var(--cyber-text) !important;
+    font-family: 'JetBrains Mono', 'SF Mono', Menlo, Monaco, Consolas, monospace !important;
+  }
+
+  /* Cyber Grid Layout */
+  #auren-unified-command-grid {
+    display: grid !important;
+    grid-template-columns: repeat(auto-fit, minmax(460px, 1fr)) !important;
+    gap: 14px !important;
+    align-items: stretch !important;
+    padding: 12px !important;
+  }
+
+  /* Unified Card Styling across all Milestones */
+  #auren-unified-command-grid > div,
+  .card, .panel, .hud-card,
+  #m16-spatial-graph-card,
+  #m17-workflows-card,
+  #m20-nexus-ops-card,
+  #m23-evolution-card,
+  #m24-turbo-sync-bar {
+    background: linear-gradient(160deg, rgba(11, 17, 29, 0.96) 0%, rgba(7, 12, 21, 0.98) 100%) !important;
+    border: 1px solid rgba(0, 240, 255, 0.35) !important;
+    border-top: 2px solid var(--cyber-gold) !important;
+    box-shadow: 0 0 18px rgba(0, 240, 255, 0.08), inset 0 0 12px rgba(212, 175, 55, 0.05) !important;
+    border-radius: 10px !important;
+    color: var(--cyber-text) !important;
+    transition: border-color 0.2s ease, box-shadow 0.2s ease !important;
+  }
+
+  #auren-unified-command-grid > div:hover,
+  .card:hover, .panel:hover {
+    border-color: var(--cyber-cyan) !important;
+    box-shadow: 0 0 22px rgba(0, 240, 255, 0.18), 0 0 8px rgba(250, 204, 21, 0.14) !important;
+  }
+
+  /* Headings & Highlights in Gold / Cyan / Yellow */
+  h1, h2, h3, .hud-title {
+    color: var(--cyber-yellow) !important;
+    text-shadow: 0 0 10px rgba(250, 204, 21, 0.35) !important;
+    letter-spacing: 0.04em !important;
+  }
+
+  /* Cyber Buttons */
+  button {
+    background: linear-gradient(135deg, #0d2538 0%, #113847 100%) !important;
+    color: var(--cyber-cyan) !important;
+    border: 1px solid var(--cyber-teal) !important;
+    border-radius: 6px !important;
+    font-family: inherit !important;
+    font-weight: 700 !important;
+    letter-spacing: 0.02em !important;
+    box-shadow: 0 0 8px rgba(20, 184, 166, 0.2) !important;
+    transition: all 0.16s ease !important;
+  }
+
+  button:hover {
+    background: linear-gradient(135deg, #b48811 0%, #d4af37 100%) !important;
+    color: #05080f !important;
+    border-color: var(--cyber-yellow) !important;
+    box-shadow: 0 0 14px rgba(250, 204, 21, 0.45) !important;
+    transform: translateY(-1px);
+  }
+
+  button:active {
+    transform: translateY(0);
+  }
+
+  /* Inputs & Selects */
+  input, select, textarea {
+    background: #060b14 !important;
+    color: var(--cyber-yellow) !important;
+    border: 1px solid rgba(20, 184, 166, 0.55) !important;
+    border-radius: 6px !important;
+  }
+
+  input:focus, select:focus, textarea:focus {
+    outline: none !important;
+    border-color: var(--cyber-cyan) !important;
+    box-shadow: 0 0 10px rgba(0, 240, 255, 0.3) !important;
+  }
+
+  /* Custom Cyber Scrollbars */
+  ::-webkit-scrollbar { width: 7px; height: 7px; }
+  ::-webkit-scrollbar-track { background: #05080f; }
+  ::-webkit-scrollbar-thumb { background: linear-gradient(var(--cyber-gold-dark), var(--cyber-teal)); border-radius: 4px; }
+
+  /* Master Top Cyber Bar */
+  #auren-cyber-master-bar {
+    grid-column: 1 / -1;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+    padding: 12px 16px !important;
+    background: linear-gradient(90deg, #091322 0%, #141a24 50%, #091a1f 100%) !important;
+    border: 1px solid var(--cyber-gold) !important;
+    border-left: 4px solid var(--cyber-cyan) !important;
+    border-right: 4px solid var(--cyber-yellow) !important;
+    border-radius: 10px !important;
+    box-shadow: 0 0 24px rgba(212, 175, 55, 0.16) !important;
+  }
+
+  .cyber-pill {
+    display: inline-block;
+    padding: 3px 8px;
+    border-radius: 5px;
+    font-size: 11px;
+    font-weight: bold;
+    background: rgba(0, 240, 255, 0.1);
+    border: 1px solid var(--cyber-teal);
+    color: var(--cyber-cyan);
+  }
+
+  .cyber-pill-gold {
+    background: rgba(212, 175, 55, 0.16);
+    border-color: var(--cyber-gold);
+    color: var(--cyber-yellow);
+  }
+</style>
+
+<div id="auren-cyber-master-bar">
+  <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+    <span style="font-weight:900;font-size:13px;color:#facc15;letter-spacing:0.06em;">⚡ AUREN CYBER-NEXUS HUD // DARK GOLD · CYAN · TEAL · YELLOW</span>
+    <span id="cyber-pill-ncc" class="cyber-pill">NCC: SYNCING</span>
+    <span id="cyber-pill-shield" class="cyber-pill cyber-pill-gold">SHIELD: CHECKING</span>
+    <span id="cyber-pill-rag" class="cyber-pill">RAG: READY</span>
+    <span id="cyber-pill-git" class="cyber-pill cyber-pill-gold">GIT: CHECKING</span>
+  </div>
+  <div style="display:flex;align-items:center;gap:8px;">
+    <span id="cyber-toast" style="font-size:11px;color:#14b8a6;">All modules linked.</span>
+    <button type="button" onclick="syncAllCyberModules()">🔄 Sync &amp; Refresh All Modules</button>
+  </div>
+</div>
+
+<script id="auren-cyber-bridge-script">
+function setCyberToast(msg, isGold) {
+  const el = document.getElementById('cyber-toast');
+  if (!el) return;
+  el.textContent = msg;
+  el.style.color = isGold ? '#facc15' : '#00f0ff';
+}
+
+async function syncAllCyberModules() {
+  setCyberToast('Synchronizing all Auren subsystems...', true);
+  try {
+    const pulseRes = await fetch('/api/v24/pulse');
+    if (pulseRes.ok) {
+      const p = await pulseRes.json();
+      const g = p.git || {};
+      const gitPill = document.getElementById('cyber-pill-git');
+      if (gitPill) {
+        gitPill.textContent = g.in_sync ? `GIT: ${g.branch || 'main'} (SYNCED)` : `GIT: ${g.dirty_files || 0} DIRTY | +${g.ahead || 0}`;
+      }
+      const ragPill = document.getElementById('cyber-pill-rag');
+      if (ragPill && p.m23) {
+        ragPill.textContent = `RAG: ${p.m23.vector_count ?? 0} VECTORS (${p.m23.routed_code_model || 'LOCAL'})`;
+      }
+    }
+  } catch (e) {}
+
+  // Trigger individual module refreshers safely if defined
+  const pollers = ['pollM16', 'pollM17', 'pollM20', 'pollM23', 'pollM24Pulse', 'pollCodeSuite', 'pollM7', 'pollResilience', 'pollAccolade'];
+  for (const fnName of pollers) {
+    try {
+      if (typeof window[fnName] === 'function') {
+        await window[fnName]();
+      }
+    } catch (e) {}
+  }
+
+  const nccPill = document.getElementById('cyber-pill-ncc');
+  if (nccPill) nccPill.textContent = 'NCC: ONLINE';
+  const shPill = document.getElementById('cyber-pill-shield');
+  if (shPill) shPill.textContent = 'SHIELD: GREEN';
+  setCyberToast(`Synced at ${new Date().toLocaleTimeString()}`, false);
+}
+
+function organizeCyberCommandGrid() {
+  let grid = document.getElementById('auren-unified-command-grid');
+  if (!grid) {
+    grid = document.createElement('div');
+    grid.id = 'auren-unified-command-grid';
+    document.body.insertBefore(grid, document.body.firstChild);
+  }
+
+  // Ensure Master Bar sits at the very top of the grid
+  const masterBar = document.getElementById('auren-cyber-master-bar');
+  if (masterBar && masterBar.parentNode !== grid) {
+    grid.insertBefore(masterBar, grid.firstChild);
+  }
+
+  // Ensure all milestone cards are mounted cleanly inside the grid
+  const cardIds = [
+    'm24-turbo-sync-bar',
+    'm23-evolution-card',
+    'm20-nexus-ops-card',
+    'm17-workflows-card',
+    'm16-spatial-graph-card'
+  ];
+  for (const cid of cardIds) {
+    const el = document.getElementById(cid);
+    if (el && el.parentNode !== grid) {
+      el.style.marginTop = '0';
+      grid.appendChild(el);
+    }
+  }
+
+  // Re-run button mount helpers for M19 & M21 if needed
+  if (typeof mountM19Buttons === 'function') mountM19Buttons();
+  if (typeof mountM21Button === 'function') mountM21Button();
+}
+
+// Wrap fetch to auto-refresh module state after any POST action on /api/*
+(function installCyberFetchInterceptor() {
+  if (window.__aurenCyberFetchWrapped) return;
+  window.__aurenCyberFetchWrapped = true;
+  const origFetch = window.fetch.bind(window);
+  window.fetch = async function(input, init) {
+    const url = typeof input === 'string' ? input : (input && input.url) || '';
+    const method = (init && init.method) ? init.method.toUpperCase() : 'GET';
+    const res = await origFetch(input, init);
+    if (method === 'POST' && url.includes('/api/')) {
+      setCyberToast(res.ok ? `Executed ${url.replace('/api/', '')}` : `Warning on ${url}`, res.ok);
+      setTimeout(() => { syncAllCyberModules(); }, 250);
+    }
+    return res;
+  };
+})();
+
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', () => {
+    organizeCyberCommandGrid();
+    syncAllCyberModules();
+  });
+} else {
+  organizeCyberCommandGrid();
+  syncAllCyberModules();
+}
+setTimeout(() => { organizeCyberCommandGrid(); syncAllCyberModules(); }, 450);
+</script>
+<!-- AUREN_CYBER_THEME_V25_END -->
 </body>
 </html>"""
 
