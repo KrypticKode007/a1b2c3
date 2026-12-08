@@ -22,3 +22,8 @@ auren_ncc_engine
 
 tests/test_ncc_engine
 nano
+
+# Runtime logs, compiled binaries & local benchmarks
+*.log
+auren_ncc_engine
+benchmark*_report.json
