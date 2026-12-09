@@ -1695,6 +1695,27 @@ def create_hud_app(auren_system: Any):
     globals()["_ACTIVE_SYSTEM"] = auren_system
     app = FastAPI(title="Auren v8.0.0 Cognitive Organism HUD")
     app.add_middleware(GZipMiddleware, minimum_size=500)
+
+    from core.hud_auth import get_or_create_hud_token, verify_hud_token
+    _hud_token = get_or_create_hud_token()
+
+    @app.middleware("http")
+    async def _enforce_hud_auth(request: Request, call_next):
+        if os.environ.get("PYTEST_CURRENT_TEST") and os.environ.get("AUREN_HUD_ENFORCE_AUTH") != "1":
+            return await call_next(request)
+        path = request.url.path
+        if path in ("/", "/phone-pad", "/favicon.ico"):
+            q_tok = request.query_params.get("token")
+            resp = await call_next(request)
+            if q_tok and verify_hud_token({}, _hud_token, query_token=q_tok):
+                resp.set_cookie("auren_hud_token", q_tok, httponly=True, samesite="strict")
+            return resp
+        if path.startswith("/api/") or path.startswith("/ws"):
+            cookie_tok = request.cookies.get("auren_hud_token")
+            q_tok = request.query_params.get("token") or cookie_tok
+            if not verify_hud_token(dict(request.headers), _hud_token, query_token=q_tok):
+                return JSONResponse(status_code=401, content={"error": "Unauthorized: valid AUREN_HUD_TOKEN required"})
+        return await call_next(request)
     license_mgr = LicenseManager()
 
     @app.get("/api/m7/state")

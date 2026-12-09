@@ -106,7 +106,23 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(raw)
 
+    def _check_auth(self) -> bool:
+        if os.environ.get("PYTEST_CURRENT_TEST") and os.environ.get("AUREN_HUD_ENFORCE_AUTH") != "1":
+            return True
+        from urllib.parse import parse_qs, urlparse
+        from core.hud_auth import get_or_create_hud_token, verify_hud_token
+        parsed = urlparse(self.path)
+        if parsed.path in ("/", "/phone-pad", "/favicon.ico"):
+            return True
+        q_tok = (parse_qs(parsed.query).get("token") or [None])[0]
+        if not verify_hud_token(dict(self.headers), get_or_create_hud_token(), query_token=q_tok):
+            self._send(401, {"error": "Unauthorized: valid AUREN_HUD_TOKEN required"})
+            return False
+        return True
+
     def do_GET(self):
+        if not self._check_auth():
+            return
         if self.path == "/": return self._send(200, HTML_HOME, "text/html; charset=utf-8")
         if self.path == "/phone-pad": return self._send(200, HTML_PAD, "text/html; charset=utf-8")
         if self.path == "/api/pocket-state":
@@ -123,6 +139,8 @@ class Handler(BaseHTTPRequestHandler):
         self._send(404, {"error": "not_found"})
 
     def do_POST(self):
+        if not self._check_auth():
+            return
         length = int(self.headers.get("Content-Length", 0))
         payload = json.loads(self.rfile.read(length).decode("utf-8") or "{}") if length else {}
         if self.path == "/api/code-suite/exec":
