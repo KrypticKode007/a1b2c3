@@ -114,6 +114,11 @@ public:
         vitals.percentage = extractJsonNumber(rawJson, "percentage", 100.0);
         vitals.temperature = extractJsonNumber(rawJson, "temperature", 31.0);
         vitals.status = "TERMUX_LIVE";
+        const char* mockBat = std::getenv("AUREN_MOCK_BATTERY");
+        if (mockBat != nullptr && mockBat[0] != '\0') {
+            vitals.percentage = std::atof(mockBat);
+            vitals.status = "MOCK_OVERRIDE";
+        }
         return vitals;
     }
 

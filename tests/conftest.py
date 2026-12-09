@@ -59,3 +59,6 @@ def server_runner():
     runner = ServerRunner()
     yield runner
     runner.stop_all()
+
+import os
+os.environ.setdefault("AUREN_MOCK_BATTERY", "85")
