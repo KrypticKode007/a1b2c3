@@ -169,3 +169,18 @@ The repository spans early prototypes (`v2.x`–`v4.x`) and feature milestones (
 | **`v2.4-chronos-qualia-100`** | Temporal state modeling (`chronos_qualia_module.py`) and DSP suite. |
 | **`v2.3-annual-evolution`** | Long-horizon longitudinal state simulation (`annual_evolution.py`) and DSP suite. |
 | **`v2.0-interactive-cli`** | Early interactive terminal CLI loop and foundational DSP/cognitive modules. |
+
+---
+
+## Sovereign Deterministic Core & Security Architecture (M26+)
+
+Auren operates across two decoupled planes so every subsystem works reliably **with Auren** (as an AI orchestrator) or **without Auren** (`--no-ai` / `AUREN_NO_AI=1` deterministic headless mode):
+
+| Module | File | Purpose & Capabilities |
+| :--- | :--- | :--- |
+| **Deterministic Headless Mode** | `auren_unified.py` | `--no-ai` flag & `AUREN_NO_AI=1` bypass LLM initialization so memory recall, AST indexing, task workflows, and C++11 telemetry run offline at zero latency. |
+| **HUD Bearer Token Auth** | `core/hud_auth.py` | Enforces constant-time 256-bit bearer token checks (`AUREN_HUD_TOKEN` / `~/.auren/hud.token`) across `web_hud.py` and `termux_hud.py` API/WebSocket routes. |
+| **Verified Proposal Gate** | `core/proposal_gate.py` | Locks out edits to `tests/`, `.githooks/`, and security modules, scans diffs for secret leaks, and generates a SHA-256 Impact Card onto isolated `proposal/<id>` branches. |
+| **Cross-Device CRDT Mesh** | `core/crdt_mesh.py` | Last-Write-Wins (LWW) SQLite state store with HMAC-SHA256 signed sync bundles for conflict-free Mac, Android Termux, and Linux/AWS replication. |
+| **Encrypted Knowledge Vault** | `core/encrypted_vault.py` | Zero-dependency PBKDF2-HMAC-SHA256 + authenticated stream encryption (`~/.auren/vault.enc`) with tamper detection for sensitive notes and research records. |
+| **50ms Hardware Watchdog** | `core/hardware_watchdog.py` | Deterministic dead-man timer (`50 ms` timeout), tilt envelope guard (`±25°`), velocity clamping, and manual-clear E-Stop latching independent of AI planner output. |
