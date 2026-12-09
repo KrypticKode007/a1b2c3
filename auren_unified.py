@@ -464,7 +464,11 @@ class UnifiedAurenSystem:
         self._seed_semantic_memory()
         self._register_baseline_tools()
 
-        self.llm_client, self.llm_provider, self.llm_model = _configure_llm()
+        no_ai_mode = ("--no-ai" in sys.argv) or (os.environ.get("AUREN_NO_AI", "").strip() == "1")
+        if no_ai_mode:
+            self.llm_client, self.llm_provider, self.llm_model = None, "disabled-headless", "none"
+        else:
+            self.llm_client, self.llm_provider, self.llm_model = _configure_llm()
         self._seed_persistent_self_model()
         self.study_self_code()
         self.familiarize_self_model()
@@ -472,6 +476,13 @@ class UnifiedAurenSystem:
 
     def _embed_text(self, text: str, dim: int = 384) -> np.ndarray:
         """Uses live Ollama embeddings when available; records fallback reasons."""
+        if getattr(self, "llm_provider", "") == "disabled-headless":
+            vec = np.frombuffer(
+                (text.encode("utf-8") * ((dim * 4 // max(len(text), 1)) + 1))[: dim * 4],
+                dtype=np.uint32,
+            ).astype(np.float32)
+            norm = float(np.linalg.norm(vec)) or 1.0
+            return vec / norm
         embed_model = os.getenv("EMBED_MODEL", "nomic-embed-text")
         try:
             req = urllib.request.Request(
